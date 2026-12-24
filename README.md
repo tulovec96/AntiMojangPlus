@@ -211,7 +211,7 @@ flowchart LR
 - Log line: 1024 chars after redaction · async log queue: 1024 entries
 - No automatic destructive punishments. Blocking only drops the single offending request.
 
-Read more: [Audit report](docs/AUDIT_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
+Read more: [Audit report](docs/AUDIT_REPORT.md) · [Architecture](docs/ARCHITECTURE.md) · [Improvement plan](docs/IMPROVEMENT_PLAN.md)
 
 ---
 

@@ -41,6 +41,11 @@ def knownPacksMixinEntry = hasKnownPacksManager ? '\n\t\t"KnownPacksManagerMixin
 def hasPayloadTypeRegistry = isAtLeast(minecraft_version.toString(), "1.20.5")
 def payloadTypeRegistryMixinEntry = hasPayloadTypeRegistry ? '\n\t\t"PayloadTypeRegistryImplMixin",\n\t\t"AbstractChanneledNetworkAddonMixin",' : ''
 
+// Minecraft.isNameBanned() first exists in MC 1.20.2. Strip the mixin on 1.20.1
+// so Mixin does not fail to apply a target method that does not exist.
+def hasNameBan = isAtLeast(minecraft_version.toString(), "1.20.2")
+def nameBanMixinEntry = hasNameBan ? '\n\t\t"NameBanMixin",' : ''
+
 // Apply the correct Loom plugin variant per version target:
 // - net.fabricmc.fabric-loom (non-remap) for unobfuscated MC 26.1+
 // - fabric-loom (legacy/remap) for obfuscated MC <=1.21.11
@@ -55,7 +60,7 @@ group = property("maven_group")
 version = property("mod_version")
 
 base {
-    archivesName = "antimojangplus-${version_suffix}"
+    archivesName = "antimojangplus-fabric-${version_suffix}"
 }
 
 tasks.named("jar") {
@@ -139,6 +144,7 @@ tasks.withType(ProcessResources).configureEach {
     inputs.property("java_version", javaVersion.toString())
     inputs.property("known_packs_mixin_entry", knownPacksMixinEntry)
     inputs.property("payload_type_registry_mixin_entry", payloadTypeRegistryMixinEntry)
+    inputs.property("name_ban_mixin_entry", nameBanMixinEntry)
     filesMatching(["fabric.mod.json", "antimojangplus.client.mixins.json"]) {
         expand(
             "version": project.version,
@@ -146,7 +152,8 @@ tasks.withType(ProcessResources).configureEach {
             "mixin_compat_level": mixinCompatLevel,
             "java_version": javaVersion.toString(),
             "known_packs_mixin_entry": knownPacksMixinEntry,
-            "payload_type_registry_mixin_entry": payloadTypeRegistryMixinEntry
+            "payload_type_registry_mixin_entry": payloadTypeRegistryMixinEntry,
+            "name_ban_mixin_entry": nameBanMixinEntry
         )
     }
 }

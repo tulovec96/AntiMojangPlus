@@ -55,15 +55,16 @@ Full audit, feature inventory, removed features and reasons are in
   domains plus user custom domains in the same unified config file.
 
 ## Requirements
-- Minecraft 1.21.11 (verified build target), Fabric Loader, Fabric API, Java 21+.
-- The repository keeps OpSec's Stonecutter multi-version setup. Only the 1.21.11 build was
-  executed and verified here. Other version targets may need adaptation (for example the
-  NCR-derived name-ban mixin and new domain mixin are version-sensitive).
+- Minecraft 1.20 - 26.4 (Stonecutter multi-version), Fabric Loader, Fabric API.
+- Build all versions with `./gradlew buildAll`. The release workflow builds every target on
+  a `v*` tag and publishes a GitHub Release named `AntiMojangPlus Fabric <tag>` with
+  `antimojangplus-fabric-<mcrange>+v<version>.jar` assets.
+- Only compilation is verified for all targets; in-game behavior was not tested.
 
 ## Install
-1. Build: `./gradlew :1.21.11:build` (Windows: `gradlew.bat :1.21.11:build`).
-2. Put `versions/1.21.11/build/libs/antimojangplus-1.21.11+v1.0.0.jar` and Fabric API in
-   `.minecraft/mods/`.
+1. Build: `./gradlew buildAll` (Windows: `gradlew.bat buildAll`).
+2. Put the matching `versions/<mc>/build/libs/antimojangplus-fabric-<mc>+v1.0.0.jar` and
+   Fabric API in `.minecraft/mods/`.
 3. Do **not** install ExploitPreventer, OpSec, No-Chat-Restrictions or AnarchyMod at the
    same time. The manifest declares them as breaks to prevent mixin conflicts.
 

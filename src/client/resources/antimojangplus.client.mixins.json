@@ -5,8 +5,7 @@
 	"compatibilityLevel": "${mixin_compat_level}",
 	"client": [
 		"ClientBrandRetrieverMixin",
-		"BlockedServersMixin",
-		"NameBanMixin",
+		"BlockedServersMixin",${name_ban_mixin_entry}
 		"ClientConnectionMixin",
 		"ClientPacketListenerMixin",
 		"ClientCommonPacketListenerImplMixin",

@@ -131,7 +131,7 @@ endpoints (OpSec account manager, required for login/refresh).
 |---|---|
 | Baseline OpSec 1.21.11 build in temp copy | PASS (built jar) |
 | Unified mod compile `:1.21.11:compileJava` | PASS |
-| Unified mod full build `:1.21.11:build` | PASS - `antimojangplus-1.21.11+v1.0.0.jar` (515,208 bytes) |
+| Unified mod full build `:1.21.11:build` | PASS - `antimojangplus-fabric-1.21.11+v1.0.0.jar` (515,208 bytes) |
 | Standalone security-core tests (`tests/run-tests.sh`) | 77 passed, 0 failed |
 | Materialized mixin config check | Verified in final build check |
 | In-game integration / runtime tests | NOT PERFORMED - no Minecraft client run in this environment |

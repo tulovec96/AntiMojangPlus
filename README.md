@@ -1,100 +1,247 @@
-# AntiMojangPlus Mod
+<div align="center">
 
-One cohesive client-side Minecraft (Fabric) mod that merges four separate mods into a
-single Security & Exploit Prevention mod:
+<img src="icon.png" alt="AntiMojangPlus icon" width="160" />
 
-- **ExploitPreventer** (MIT) - translation/key resolution exploits, local HTTP via resource
-  pack, device fingerprinting via the resource-pack cache.
-- **OpSec Community Edition** (GPL-3.0-only) - anti-fingerprinting, channel spoofing,
-  known-pack filtering, shader stripping, server pack control, chat signing, telemetry
-  blocking, account manager.
-- **No-Chat-Restrictions** (WTFPL) - chat/social restrictions, telemetry, name-ban gate.
-- **AnarchyMod** (MIT) - local offline server allowlist.
+# AntiMojangPlus
 
-Full audit, feature inventory, removed features and reasons are in
-[docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md). Architecture is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**A Fabric client-side security and privacy mod for Minecraft.**
 
-> **License:** The combined work is GPL-3.0-only because it incorporates OpSec
-> (GPL-3.0-only). MIT and WTFPL sources are compatible with GPL-3.0. Originals are kept
-> unchanged in the parent directory.
+Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar.
 
-## Features
+[![Build](https://img.shields.io/github/actions/workflow/status/tulovec96/AntiMojangPlus/release.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=build)](https://github.com/tulovec96/AntiMojangPlus/actions)
+[![Release](https://img.shields.io/github/v/release/tulovec96/AntiMojangPlus?style=for-the-badge&logo=github&label=release)](https://github.com/tulovec96/AntiMojangPlus/releases/latest)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.20%20%E2%80%93%2026.4-5cb85c?style=for-the-badge)](https://github.com/tulovec96/AntiMojangPlus/releases)
+[![Loader](https://img.shields.io/badge/Loader-Fabric-dbb69f?style=for-the-badge)](https://fabricmc.net/)
+[![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=for-the-badge)](LICENSE)
 
-### Exploit prevention
-- Translation-key and keybind resolution protection for server packets (sign/anvil
-  translation exploit, keybind probing, fallback values preserved).
-- Block local/private resource-pack URLs and redirects (DNS resolution checks all addresses).
-- Per-account resource-pack cache isolation to stop cross-account fingerprinting.
-- Strip server-pack shader overrides for non-whitelisted mods (GPU-DoS / GUI crash defense).
-- Optional server-pack stripping (MANUAL / ASK / ALWAYS_ON) with language data preserved.
-- Meteor Client broken key-resolution mixin cancellation (Meteor Fix).
+[Download latest release](https://github.com/tulovec96/AntiMojangPlus/releases/latest) · [Features](#-features) · [Install](#-install) · [Config](#-configuration) · [Build](#-building) · [Credits](#-credits)
 
-### Network security
-- Validate channel/packet identifiers before use (fails closed on malformed IDs).
-- Configurable inbound packet rate limit (token bucket, bounded key map) to reduce resource
-  exhaustion. Applied per packet type at the inbound handle path.
-- Outgoing channel spoofing and known-pack filtering with mod whitelist.
+</div>
 
-### Authorization
-- Centralized permission logic (`PermissionService`) with default-deny whitelist modes:
-  BLOCK_ALL, AUTO (mods with channels), CUSTOM (explicit local list), plus dependency closure.
-- Authorization never accepts permission data from server packets.
-- Debug/admin command is off by default. Account import/export require local user action.
+---
 
-### Runtime and privacy
-- Chat signing control (SIGN / OFF), telemetry blocking, local name-ban UI bypass.
-- Account manager with bounded import/load, URL-encoded token refresh, atomic save and
-  best-effort owner-only POSIX permissions on the token file.
-- Central security logging with severity and secret redaction (tokens/passwords masked).
-- Repeated-violation tracking with configurable LOG_ONLY vs BLOCK response. No automatic
-  destructive punishment (no kicks/bans/account actions).
+## 📦 Download
 
-### Server access
-- Offline local allowlist for the client blocked-server check. Built-in anarchist server
-  domains plus user custom domains in the same unified config file.
+Grab the jar that matches your Minecraft version from the
+**[latest release](https://github.com/tulovec96/AntiMojangPlus/releases/latest)**.
+Every release asset is named `antimojangplus-fabric-<mc-range>+v<version>.jar`.
 
-## Requirements
-- Minecraft 1.20 - 26.4 (Stonecutter multi-version), Fabric Loader, Fabric API.
-- Build all versions with `./gradlew buildAll`. The release workflow builds every target on
-  a `v*` tag and publishes a GitHub Release named `AntiMojangPlus Fabric <tag>` with
-  `antimojangplus-fabric-<mcrange>+v<version>.jar` assets.
-- Only compilation is verified for all targets; in-game behavior was not tested.
+| Minecraft | Release jar |
+|---|---|
+| 1.20 – 1.20.1 | `antimojangplus-fabric-1.20-1.20.1+v1.0.0.jar` |
+| 1.20.2 | `antimojangplus-fabric-1.20.2+v1.0.0.jar` |
+| 1.20.3 – 1.20.4 | `antimojangplus-fabric-1.20.3-1.20.4+v1.0.0.jar` |
+| 1.20.5 – 1.20.6 | `antimojangplus-fabric-1.20.5-1.20.6+v1.0.0.jar` |
+| 1.21 – 1.21.1 | `antimojangplus-fabric-1.21-1.21.1+v1.0.0.jar` |
+| 1.21.2 – 1.21.5 | `antimojangplus-fabric-1.21.2-1.21.5+v1.0.0.jar` |
+| 1.21.6 – 1.21.8 | `antimojangplus-fabric-1.21.6-1.21.8+v1.0.0.jar` |
+| 1.21.9 – 1.21.10 | `antimojangplus-fabric-1.21.9-1.21.10+v1.0.0.jar` |
+| 1.21.11 | `antimojangplus-fabric-1.21.11+v1.0.0.jar` |
+| 26.1 – 26.1.2 | `antimojangplus-fabric-26.1-26.1.2+v1.0.0.jar` |
+| 26.2 | `antimojangplus-fabric-26.2+v1.0.0.jar` |
+| 26.3 | `antimojangplus-fabric-26.3+v1.0.0.jar` |
+| 26.4 | `antimojangplus-fabric-26.4+v1.0.0.jar` |
 
-## Install
-1. Build: `./gradlew buildAll` (Windows: `gradlew.bat buildAll`).
-2. Put the matching `versions/<mc>/build/libs/antimojangplus-fabric-<mc>+v1.0.0.jar` and
-   Fabric API in `.minecraft/mods/`.
-3. Do **not** install ExploitPreventer, OpSec, No-Chat-Restrictions or AnarchyMod at the
-   same time. The manifest declares them as breaks to prevent mixin conflicts.
+> All 13 targets compile in CI. In-game behavior was not tested on every version.
 
-## Configuration
-The mod reads and writes `config/antimojangplus.json` in the game directory. A documented
-default is in [config/security_config/antimojangplus.default.json](config/security_config/antimojangplus.default.json).
-A settings screen is available from the "AntiMojangPlus" button on the multiplayer server
-list and through Mod Menu.
+---
 
-Notable settings not shown in the screen yet (edit the JSON file, then restart):
-- `customDomains`: array of hostnames or `*.domain` wildcards for the local server allowlist.
-- `bypassNameBan`: boolean (default true) for the NCR-derived name-ban gate.
-- `packetRateLimitEnabled` / `maxPacketsPerSecond`: inbound packet rate limit (100 to
-  1,000,000; default 10,000).
-- `abuseBlockingEnabled`: `true` blocks repeated violations, `false` only logs them.
+## ✨ Features
 
-## Tests
-Pure security-core unit tests (no Minecraft needed):
-```
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🛡 Exploit prevention
+- Sign translation and keybind probing blocks
+- Local/private resource-pack URL blocking
+- Per-account resource-pack cache isolation
+- Shader override stripping for non-whitelisted mods
+- Server pack stripping (MANUAL / ASK / ALWAYS_ON)
+- Meteor Client keybind mixin fix
+
+</td>
+<td width="50%" valign="top">
+
+### 🎭 Anti-fingerprinting
+- Vanilla client brand spoofing
+- Outgoing mod channel filtering
+- Known-pack identifier filtering
+- Whitelist: block all, auto, or custom
+
+### 🌐 Network protection
+- Channel identifier validation
+- Configurable inbound packet rate limit
+- Violation tracking with LOG_ONLY or BLOCK policy
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🔐 Privacy and accounts
+- Chat signing: SIGN or OFF
+- Mojang telemetry blocking
+- Local name-ban screen bypass
+- Account switcher with session tokens
+- Token refresh and import/export
+
+</td>
+<td width="50%" valign="top">
+
+### 🚫 Server access
+- Offline allowlist for the blocked-server check
+- Built-in anarchist server domains
+- Custom domains in the config file
+
+### 🧠 Security core
+- Central `SecurityManager` and policy module
+- Default-deny `PermissionService` whitelist
+- Secret-redacting `SecurityLogger`
+- Bounded rate limiter and abuse tracker
+
+</td>
+</tr>
+</table>
+
+---
+
+## 📥 Install
+
+1. Install **Fabric Loader** for your Minecraft version.
+2. Put **Fabric API** in your `mods` folder.
+3. Put the matching **AntiMojangPlus** jar in your `mods` folder.
+4. Start the game.
+
+⚠️ Do **not** run ExploitPreventer, OpSec, No-Chat-Restrictions or AnarchyMod at the
+same time. They are listed as conflicts and use the same mixins.
+
+---
+
+## ⚙ Configuration
+
+Settings are stored in `config/antimojangplus.json`.
+A settings screen is available from the **AntiMojangPlus** button on the multiplayer
+server list and through Mod Menu.
+
+| Option | Default | What it does |
+|---|---|---|
+| `spoofAsVanilla` | `false` | Advertise a vanilla brand and block all mod content |
+| `isolatePackCache` | `true` | Separate resource-pack cache per account |
+| `blockLocalPackUrls` | `true` | Block pack URLs to local/private addresses |
+| `translationProtection` | `true` | Block translation/keybind probing |
+| `stripModShaders` | `true` | Strip server-pack shader overrides |
+| `signingMode` | `SIGN` | Chat signing: `SIGN` or `OFF` |
+| `disableTelemetry` | `true` | Block Mojang telemetry |
+| `bypassNameBan` | `true` | Skip the local name-ban screen |
+| `packetRateLimitEnabled` | `true` | Enable inbound packet rate limit |
+| `maxPacketsPerSecond` | `10000` | Per-packet-type rate limit (100–1,000,000) |
+| `abuseBlockingEnabled` | `true` | `true` blocks repeated violations, `false` logs only |
+| `customDomains` | `[]` | Extra server domains or `*.domain` wildcards |
+| `whitelistMode` | `AUTO` | `OFF` (block all), `AUTO`, or `CUSTOM` |
+
+Default reference file: [`config/security_config/antimojangplus.default.json`](config/security_config/antimojangplus.default.json).
+
+---
+
+## 🛠 Building
+
+Needs **Java 25** and Gradle wrapper (included).
+
+```bash
+# Build every Minecraft target
+bash ./gradlew buildAll
+
+# Build one target
+bash ./gradlew :1.21.11:build
+
+# Run the security-core unit tests
 bash tests/run-tests.sh
 ```
-The script compiles the pure classes with `javac` and runs 77 assertions.
 
-## Known limitations
-- This is a client-side mod. It cannot enforce server-side authorization or server rules.
-- Only the Minecraft 1.21.11 target was compiled and packaged. In-game behavior was not
-  verified in a running client in this environment.
-- The account token file is still stored in plaintext (like the vanilla launcher). POSIX
-  permission hardening is a no-op on Windows; protect the file with OS permissions.
-- No-Chat-Restrictions' profanity-filter toggle was not ported (no stable portable API in
-  the verified target); telemetry, chat signing and name-ban features were.
-- Resource-pack URL blocking mirrors vanilla redirect behavior for anti-fingerprinting and
-  may deliberately touch a blocked host (documented in the audit report).
+Jars are written to `versions/<target>/build/libs/`.
+
+### Release workflow
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) runs on every `v*` tag
+(or manually from the Actions tab). It runs the tests, builds all 13 targets, uploads the
+jars as workflow artifacts and publishes a GitHub Release named
+**AntiMojangPlus Fabric `<tag>`**.
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+---
+
+## 📊 Repository stats
+
+<div align="center">
+
+[![GitHub stats](https://github-readme-stats.vercel.app/api?username=tulovec96&repo=AntiMojangPlus&show_icons=true&theme=tokyonight&hide_border=true&include_all_commits=true&count_private=true)](https://github.com/tulovec96/AntiMojangPlus)
+
+[![Top languages](https://github-readme-stats.vercel.app/api/top-langs/?username=tulovec96&repo=AntiMojangPlus&layout=compact&theme=tokyonight&hide_border=true&langs_count=6)](https://github.com/tulovec96/AntiMojangPlus)
+
+[![GitHub streak](https://streak-stats.demolab.com?user=tulovec96&theme=tokyonight&hide_border=true)](https://github.com/tulovec96/AntiMojangPlus)
+
+[![Activity graph](https://github-readme-activity-graph.vercel.app/graph?username=tulovec96&repo=AntiMojangPlus&theme=tokyo-night&hide_border=true)](https://github.com/tulovec96/AntiMojangPlus)
+
+</div>
+
+> These cards use third-party image services (github-readme-stats, streak-stats,
+> github-readme-activity-graph) and load from GitHub's cache. If one is down, the text
+> above still works.
+
+---
+
+## 📁 Project layout
+
+```
+AntiMojangPlus/
+├── src/
+│   ├── main/java/com/antimojangplus/        mod entry point
+│   ├── client/java/com/antimojangplus/
+│   │   ├── core/              config, command, SecurityManager
+│   │   ├── exploit_prevention/
+│   │   ├── network/           RateLimiter, NetworkGuard
+│   │   ├── authentication/    account manager
+│   │   ├── permissions/       ModRegistry, PermissionService
+│   │   ├── monitoring/        SecurityLogger, AbuseTracker
+│   │   ├── server_access/     DomainAllowlist
+│   │   ├── utilities/         InputValidator, lang
+│   │   └── mixin/             vanilla/Fabric hooks
+│   ├── main/resources/        fabric.mod.json, icon, lang
+│   └── client/resources/      mixin config, Meteor fix service
+├── config/security_config/    default config
+├── docs/                      audit report, architecture, Modrinth text
+├── tests/                     standalone security-core tests
+├── versions/                  Stonecutter multi-version targets
+└── .github/workflows/         build + release pipeline
+```
+
+More: [Audit report](docs/AUDIT_REPORT.md) · [Architecture](docs/ARCHITECTURE.md) · [Modrinth description](docs/MODRINTH.md)
+
+---
+
+## ⚠ Notes
+
+- Client side only. It cannot change server rules or enforce server-side permissions.
+- Account tokens are stored as plain text in `config/antimojangplus-accounts.json`, like
+  the vanilla launcher. On Linux/macOS the mod sets owner-only permissions.
+- Some behavior mirrors vanilla networking on purpose so the mod does not stand out.
+- Only compilation and unit tests are verified in CI. Use at your own risk.
+
+---
+
+## 🧾 Credits
+
+- **NikOverflow** — ExploitPreventer
+- **tufkan1 / Aurick** — OpSec
+- **Aizistral** — No-Chat-Restrictions
+- **6b6t** — AnarchyMod
+
+## 📜 License
+
+[GPL-3.0-only](LICENSE). The project includes GPL-3.0-only code from OpSec, so the whole
+combined mod is released under the same license.

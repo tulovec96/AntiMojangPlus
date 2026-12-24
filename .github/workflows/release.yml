@@ -51,7 +51,17 @@ jobs:
         run: bash tests/run-tests.sh
 
       - name: Build all Minecraft versions
-        run: bash ./gradlew buildAll --no-daemon --stacktrace
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt"
+            if bash ./gradlew buildAll --no-daemon --stacktrace; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Build failed after 3 attempts" >&2
+          exit 1
 
       - name: Collect Fabric jars
         shell: bash

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="AntiMojangPlus Fabric security mod banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090b1a"/>
+      <stop offset="55%" stop-color="#171a3a"/>
+      <stop offset="100%" stop-color="#2a1454"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.95"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <rect width="1280" height="360" fill="url(#grid)"/>
+
+  <circle cx="1030" cy="150" r="150" fill="#7c3aed" opacity="0.35" filter="url(#soft)"/>
+  <circle cx="1120" cy="250" r="110" fill="#22d3ee" opacity="0.25" filter="url(#soft)"/>
+
+  <!-- pixel cubes -->
+  <g fill="#22d3ee" opacity="0.55">
+    <rect x="860" y="62" width="18" height="18" rx="2"/>
+    <rect x="1180" y="90" width="14" height="14" rx="2"/>
+    <rect x="940" y="290" width="16" height="16" rx="2"/>
+    <rect x="1200" y="270" width="22" height="22" rx="2"/>
+  </g>
+  <g fill="#a855f7" opacity="0.6">
+    <rect x="900" y="110" width="12" height="12" rx="2"/>
+    <rect x="1150" y="60" width="10" height="10" rx="2"/>
+    <rect x="880" y="250" width="14" height="14" rx="2"/>
+  </g>
+
+  <!-- glow ring -->
+  <circle cx="1015" cy="180" r="132" fill="none" stroke="url(#glow)" stroke-opacity="0.6" stroke-width="2" stroke-dasharray="10 12"/>
+
+  <!-- pixel shield -->
+  <g transform="translate(940 92) scale(1.05)">
+    <path d="M72 0 L140 26 V84 C140 128 112 156 72 172 C32 156 4 128 4 84 V26 Z" fill="url(#shield)" opacity="0.95"/>
+    <path d="M72 0 L140 26 V84 C140 128 112 156 72 172 C32 156 4 128 4 84 V26 Z" fill="none" stroke="#e0f2fe" stroke-opacity="0.7" stroke-width="3"/>
+    <rect x="62" y="48" width="20" height="20" fill="#090b1a" opacity="0.85"/>
+    <rect x="44" y="76" width="56" height="16" fill="#090b1a" opacity="0.85"/>
+    <rect x="50" y="100" width="44" height="14" fill="#090b1a" opacity="0.7"/>
+    <rect x="58" y="122" width="28" height="12" fill="#090b1a" opacity="0.55"/>
+  </g>
+
+  <!-- text -->
+  <text x="64" y="150" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="72" font-weight="800" fill="#f8fafc" letter-spacing="0.5">AntiMojangPlus</text>
+  <text x="66" y="202" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="26" font-weight="600" fill="#a5b4fc">Fabric security &amp; privacy mod for Minecraft</text>
+
+  <!-- badges as text pills -->
+  <g font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700">
+    <rect x="66" y="240" width="190" height="38" rx="19" fill="#0e7490" opacity="0.9"/>
+    <text x="161" y="265" text-anchor="middle" fill="#ecfeff">Minecraft 1.20 – 26.4</text>
+    <rect x="270" y="240" width="140" height="38" rx="19" fill="#6d28d9" opacity="0.9"/>
+    <text x="340" y="265" text-anchor="middle" fill="#f5f3ff">Fabric Loader</text>
+    <rect x="424" y="240" width="210" height="38" rx="19" fill="#0f766e" opacity="0.9"/>
+    <text x="529" y="265" text-anchor="middle" fill="#ecfdf5">13 version targets</text>
+  </g>
+
+  <!-- bottom line -->
+  <rect x="0" y="354" width="1280" height="6" fill="url(#glow)"/>
+</svg>

@@ -1,72 +1,76 @@
+<a href="https://github.com/tulovec96/AntiMojangPlus">
+  <img src="banner.svg" alt="AntiMojangPlus — Fabric security and privacy mod for Minecraft" width="100%" />
+</a>
+
 <div align="center">
 
-<img src="icon.png" alt="AntiMojangPlus" width="150" />
+**One Fabric client mod for exploit prevention, anti-fingerprinting and privacy.**  
+Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar.
 
-<h1>AntiMojangPlus</h1>
+[![Latest release](https://img.shields.io/github/v/release/tulovec96/AntiMojangPlus?style=for-the-badge&logo=github&label=release&color=7c3aed)](https://github.com/tulovec96/AntiMojangPlus/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/tulovec96/AntiMojangPlus/total?style=for-the-badge&logo=github&label=downloads&color=0e7490)](https://github.com/tulovec96/AntiMojangPlus/releases)
+[![Build status](https://img.shields.io/github/actions/workflow/status/tulovec96/AntiMojangPlus/release.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=build%20all)](https://github.com/tulovec96/AntiMojangPlus/actions)
+[![Last commit](https://img.shields.io/github/last-commit/tulovec96/AntiMojangPlus?style=for-the-badge&logo=git&color=16a34a)](https://github.com/tulovec96/AntiMojangPlus/commits/main)
+[![License](https://img.shields.io/badge/license-GPL--3.0--only-3b82f6?style=for-the-badge)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/tulovec96/AntiMojangPlus?style=for-the-badge&logo=github&color=f59e0b)](https://github.com/tulovec96/AntiMojangPlus/stargazers)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.20%20%E2%80%93%2026.4-5cb85c?style=for-the-badge)](https://github.com/tulovec96/AntiMojangPlus/releases)
+[![Loader](https://img.shields.io/badge/loader-Fabric-dbb69f?style=for-the-badge)](https://fabricmc.net/)
 
-<p><b>One Fabric client mod for exploit prevention, anti-fingerprinting and privacy.</b><br/>
-Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into a single jar.</p>
-
-<a href="https://github.com/tulovec96/AntiMojangPlus/releases/latest">
-  <img src="https://img.shields.io/github/v/release/tulovec96/AntiMojangPlus?style=for-the-badge&logo=github&label=latest%20release&color=6e40c9" alt="Latest release" />
-</a>
-<a href="https://github.com/tulovec96/AntiMojangPlus/actions/workflows/release.yml">
-  <img src="https://img.shields.io/github/actions/workflow/status/tulovec96/AntiMojangPlus/release.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=build%20all" alt="Build status" />
-</a>
-<img src="https://img.shields.io/badge/Minecraft-1.20%20%E2%80%93%2026.4-5cb85c?style=for-the-badge" alt="Minecraft versions" />
-<img src="https://img.shields.io/badge/Loader-Fabric-dbb69f?style=for-the-badge" alt="Fabric" />
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-3b82f6?style=for-the-badge" alt="License" /></a>
-
-<br/><br/>
-
-<a href="https://github.com/tulovec96/AntiMojangPlus/releases/latest"><b>⬇ Download</b></a>
-&nbsp;·&nbsp;
-<a href="#-what-it-blocks"><b>Protections</b></a>
-&nbsp;·&nbsp;
-<a href="#-install"><b>Install</b></a>
-&nbsp;·&nbsp;
-<a href="#-configuration"><b>Config</b></a>
-&nbsp;·&nbsp;
-<a href="#-how-it-works"><b>How it works</b></a>
-&nbsp;·&nbsp;
-<a href="#-building--releasing"><b>Build</b></a>
-&nbsp;·&nbsp;
-<a href="#-faq"><b>FAQ</b></a>
+<a href="https://github.com/tulovec96/AntiMojangPlus/releases/latest"><b>⬇ Download latest release</b></a>
 
 </div>
+
+---
+
+## 📑 Contents
+
+| | | |
+|---|---|---|
+| [🎯 What it blocks](#-what-it-blocks) | [✨ Features](#-features) | [🧩 Merged from](#-merged-from) |
+| [📥 Install](#-install) | [🗂 Version map](#-supported-versions) | [⚙️ Configuration](#-configuration) |
+| [🧭 How it works](#-how-it-works) | [🛠 Building & releasing](#-building--releasing) | [📊 Repo stats](#-repository-stats) |
+| [📁 Layout](#-project-layout) | [❓ FAQ](#-faq) | [🧾 Credits](#-credits) |
 
 ---
 
 ## 🎯 What it blocks
 
 | Attack | What a malicious server tries to do | AntiMojangPlus defense | Default |
-|---|---|---|---|
-| Sign translation exploit | Put translation keys in a sign to learn your installed mods and keybinds | Blocks non-vanilla translation and keybind resolution in server packets | ✅ On |
-| Keybind probing | Probe custom keybind names for mod detection | Returns vanilla defaults or blocks mod keys | ✅ On |
-| Local HTTP via resource pack | Send pack URLs to `localhost` / LAN to scan your network | Blocks local/private URLs, including redirect hops, with full DNS checks | ✅ On |
-| Pack-cache fingerprinting | Match accounts via cached server resource packs | Separate pack cache per account UUID | ✅ On |
-| Shader override attack | Ship shaders under a mod's namespace to crash or blank it | Strips server-pack shaders for non-whitelisted mods | ✅ On |
-| Mod channel probing | Read registered plugin channels to find mods | Filters outgoing mod channels and validates inbound IDs | ✅ On |
-| Known-pack fingerprint | Read mod pack identifiers from the config handshake | Strips non-whitelisted mod packs | ✅ On |
-| Client brand detection | Read your client brand to see if you are modded | Optional `vanilla` brand spoof | ⚙️ Optional |
-| Forced server resource packs | Force packs you cannot turn off | Optional pack stripping with language data kept | ⚙️ Optional |
-| Chat tracking | Link signed chat messages to your account | Optional no-signing mode | ⚙️ Configurable |
-| Mojang telemetry | Collect usage and performance data | Disables telemetry sessions | ✅ On |
-| Packet floods | Exhaust client resources with packet spam | Configurable token-bucket packet rate limit | ✅ On |
-| Repeated probes | Keep trying after a block | Violation counter with configurable BLOCK / LOG_ONLY | ✅ On |
+|---|---|:---:|:---:|
+| Sign translation exploit | Put translation keys in a sign to learn your installed mods and keybinds | Blocks non-vanilla translation and keybind resolution in server packets | ✅ |
+| Keybind probing | Probe custom keybind names for mod detection | Returns vanilla defaults or blocks mod keys | ✅ |
+| Local HTTP via resource pack | Send pack URLs to `localhost` / LAN to scan your network | Blocks local/private URLs, including redirect hops, with full DNS checks | ✅ |
+| Pack-cache fingerprinting | Match accounts via cached server resource packs | Separate pack cache per account UUID | ✅ |
+| Shader override attack | Ship shaders under a mod's namespace to crash or blank it | Strips server-pack shaders for non-whitelisted mods | ✅ |
+| Mod channel probing | Read registered plugin channels to find mods | Filters outgoing mod channels and validates inbound IDs | ✅ |
+| Known-pack fingerprint | Read mod pack identifiers from the config handshake | Strips non-whitelisted mod packs | ✅ |
+| Client brand detection | Read your client brand to see if you are modded | Optional `vanilla` brand spoof | ⚙️ |
+| Forced server resource packs | Force packs you cannot turn off | Optional pack stripping with language data kept | ⚙️ |
+| Chat tracking | Link signed chat messages to your account | Optional no-signing mode | ⚙️ |
+| Mojang telemetry | Collect usage and performance data | Disables telemetry sessions | ✅ |
+| Packet floods | Exhaust client resources with packet spam | Configurable token-bucket packet rate limit | ✅ |
+| Repeated probes | Keep trying after a block | Violation counter with configurable BLOCK / LOG_ONLY | ✅ |
 
 ---
 
 ## ✨ Features
 
-| Category | Highlights |
+| | |
 |---|---|
-| 🛡 **Exploit prevention** | Translation & keybind protection, local URL blocking, pack cache isolation, shader strip, server-pack strip (MANUAL / ASK / ALWAYS_ON), Meteor Client fix |
-| 🎭 **Anti-fingerprinting** | Vanilla brand spoof, channel filtering, known-pack filtering, whitelist (`OFF` / `AUTO` / `CUSTOM`) with dependency closure |
-| 🌐 **Network protection** | Identifier validation, configurable inbound packet rate limit, repeated-violation tracking |
-| 🔐 **Privacy & accounts** | Chat signing (`SIGN` / `OFF`), telemetry blocking, local name-ban bypass, account manager with tokens, refresh, import/export |
-| 🚫 **Server access** | Offline allowlist for the blocked-server check, built-in anarchist domains, custom domains |
-| 🧠 **Security core** | Central `SecurityManager`, default-deny `PermissionService`, redacting `SecurityLogger`, bounded rate limiter and abuse tracker |
+| 🛡 **Exploit prevention**<br/>Translation & keybind protection · local URL blocking · pack cache isolation · shader strip · server-pack strip (MANUAL / ASK / ALWAYS_ON) · Meteor Client fix | 🎭 **Anti-fingerprinting**<br/>Vanilla brand spoof · channel filtering · known-pack filtering · whitelist (`OFF` / `AUTO` / `CUSTOM`) with dependency closure |
+| 🌐 **Network protection**<br/>Identifier validation · configurable inbound packet rate limit · repeated-violation tracking | 🔐 **Privacy & accounts**<br/>Chat signing (`SIGN` / `OFF`) · telemetry blocking · local name-ban bypass · account manager with tokens, refresh, import/export |
+| 🚫 **Server access**<br/>Offline allowlist for the blocked-server check · built-in anarchist domains · custom domains | 🧠 **Security core**<br/>Central `SecurityManager` · default-deny `PermissionService` · redacting `SecurityLogger` · bounded rate limiter and abuse tracker |
+
+---
+
+## 🧩 Merged from
+
+| Original mod | Author | What it adds here |
+|---|---|---|
+| **ExploitPreventer** | NikOverflow | Translation/keybind probing blocks, local pack URL block, pack-cache isolation, shader and pack stripping, channel validation, rate limiting |
+| **OpSec** | tufkan1 / Aurick | Brand/channel/known-pack spoofing, shader/pack stripping, key resolution protection, chat signing, telemetry block, account manager |
+| **No-Chat-Restrictions** | Aizistral | Chat and social restriction removal, telemetry off by default, name-ban screen bypass |
+| **AnarchyMod** | 6b6t | Local offline allowlist for the blocked-server check, built-in anarchist server domains, custom domains |
 
 ---
 
@@ -318,8 +322,8 @@ Local URL blocking skips the check when you are already connected to a local add
 <details>
 <summary><b>Why is my chat not sending on some servers?</b></summary>
 <br/>
-If `signingMode` is <code>OFF</code>, servers that enforce secure chat will reject your
-messages. Set it back to <code>SIGN</code> if you need chat on those servers.
+If <code>signingMode</code> is <code>OFF</code>, servers that enforce secure chat will
+reject your messages. Set it back to <code>SIGN</code> if you need chat on those servers.
 </details>
 
 <details>
@@ -347,13 +351,15 @@ the combined release to stay GPL-3.0-only.
 
 ---
 
-## 🧾 Credits
+<div align="center">
 
-- **NikOverflow** — ExploitPreventer
-- **tufkan1 / Aurick** — OpSec
-- **Aizistral** — No-Chat-Restrictions
-- **6b6t** — AnarchyMod
+### 🧾 Credits
 
-## 📜 License
+**NikOverflow** — ExploitPreventer · **tufkan1 / Aurick** — OpSec  
+**Aizistral** — No-Chat-Restrictions · **6b6t** — AnarchyMod
 
-[GPL-3.0-only](LICENSE).
+[![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
+
+Made with ❤️ for Fabric
+
+</div>

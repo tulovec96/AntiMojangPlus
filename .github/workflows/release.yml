@@ -51,7 +51,7 @@ jobs:
         run: bash tests/run-tests.sh
 
       - name: Build all Minecraft versions
-        run: ./gradlew buildAll --no-daemon --stacktrace
+        run: bash ./gradlew buildAll --no-daemon --stacktrace
 
       - name: Collect Fabric jars
         shell: bash

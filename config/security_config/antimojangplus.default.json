@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "spoofAsVanilla": false,
+    "isolatePackCache": true,
+    "blockLocalPackUrls": true,
+    "stripModShaders": true,
+    "translationProtection": true,
+    "fakeDefaultKeybinds": true,
+    "meteorFix": true,
+    "packStripMode": "MANUAL",
+    "showAlerts": true,
+    "showToasts": true,
+    "logDetections": true,
+    "debugAlerts": false,
+    "debugCommand": false,
+    "signingMode": "SIGN",
+    "disableTelemetry": true,
+    "bypassNameBan": true,
+    "packetRateLimitEnabled": true,
+    "maxPacketsPerSecond": 10000,
+    "abuseBlockingEnabled": true,
+    "customDomains": [],
+    "buttonX": -1,
+    "buttonY": -1,
+    "skippedUpdateVersion": "",
+    "tamperWarningDismissed": false,
+    "alertHintShown": false,
+    "whitelistMode": "AUTO",
+    "whitelistedMods": []
+  }
+}

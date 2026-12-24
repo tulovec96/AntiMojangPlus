@@ -1,0 +1,54 @@
+{
+	"schemaVersion": 1,
+	"id": "antimojangplus",
+	"version": "${version}",
+	"name": "AntiMojangPlus Mod",
+	"description": "One unified client-side Security and Exploit Prevention mod. Combines exploit prevention, anti-fingerprinting, network and packet protection, account session hardening, privacy controls and server access control.",
+	"authors": [
+		"AntiMojangPlus Mod contributors"
+	],
+	"contributors": [
+		"tufkan1",
+		"Aurick",
+		"NikOverflow",
+		"Aizistral",
+		"6b6t"
+	],
+	"contact": {
+		"sources": "https://github.com/NikOverflow/ExploitPreventer"
+	},
+	"license": "GPL-3.0-only",
+	"icon": "assets/antimojangplus/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.antimojangplus.AntiMojangPlusClient"
+		],
+		"modmenu": [
+			"com.antimojangplus.core.config.SecurityModMenuIntegration"
+		],
+		"mixinsquared": [
+			"com.antimojangplus.mixin.MeteorMixinCanceller"
+		]
+	},
+	"mixins": [
+		{
+			"config": "antimojangplus.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"breaks": {
+		"exploitpreventer": "*",
+		"opsec": "*",
+		"nochatrestrictions": "*",
+		"anarchymod": "*",
+		"ichor": "*",
+		"labymod": "*"
+	},
+	"depends": {
+		"fabricloader": ">=0.14.0",
+		"minecraft": "${minecraft_version_range}",
+		"java": ">=${java_version}",
+		"fabric-api": "*"
+	}
+}

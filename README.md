@@ -85,7 +85,7 @@ Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar
 .minecraft/
 └── mods/
     ├── fabric-api-<version>.jar
-    └── antimojangplus-fabric-<mc-range>+v1.0.0.jar
+    └── antimojangplus-fabric-<mc-range>+v1.0.1.jar
 ```
 
 > [!WARNING]
@@ -96,19 +96,19 @@ Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar
 
 | Minecraft | Jar |
 |---|---|
-| 1.20 – 1.20.1 | `antimojangplus-fabric-1.20-1.20.1+v1.0.0.jar` |
-| 1.20.2 | `antimojangplus-fabric-1.20.2+v1.0.0.jar` |
-| 1.20.3 – 1.20.4 | `antimojangplus-fabric-1.20.3-1.20.4+v1.0.0.jar` |
-| 1.20.5 – 1.20.6 | `antimojangplus-fabric-1.20.5-1.20.6+v1.0.0.jar` |
-| 1.21 – 1.21.1 | `antimojangplus-fabric-1.21-1.21.1+v1.0.0.jar` |
-| 1.21.2 – 1.21.5 | `antimojangplus-fabric-1.21.2-1.21.5+v1.0.0.jar` |
-| 1.21.6 – 1.21.8 | `antimojangplus-fabric-1.21.6-1.21.8+v1.0.0.jar` |
-| 1.21.9 – 1.21.10 | `antimojangplus-fabric-1.21.9-1.21.10+v1.0.0.jar` |
-| 1.21.11 | `antimojangplus-fabric-1.21.11+v1.0.0.jar` |
-| 26.1 – 26.1.2 | `antimojangplus-fabric-26.1-26.1.2+v1.0.0.jar` |
-| 26.2 | `antimojangplus-fabric-26.2+v1.0.0.jar` |
-| 26.3 | `antimojangplus-fabric-26.3+v1.0.0.jar` |
-| 26.4 | `antimojangplus-fabric-26.4+v1.0.0.jar` |
+| 1.20 – 1.20.1 | `antimojangplus-fabric-1.20-1.20.1+v1.0.1.jar` |
+| 1.20.2 | `antimojangplus-fabric-1.20.2+v1.0.1.jar` |
+| 1.20.3 – 1.20.4 | `antimojangplus-fabric-1.20.3-1.20.4+v1.0.1.jar` |
+| 1.20.5 – 1.20.6 | `antimojangplus-fabric-1.20.5-1.20.6+v1.0.1.jar` |
+| 1.21 – 1.21.1 | `antimojangplus-fabric-1.21-1.21.1+v1.0.1.jar` |
+| 1.21.2 – 1.21.5 | `antimojangplus-fabric-1.21.2-1.21.5+v1.0.1.jar` |
+| 1.21.6 – 1.21.8 | `antimojangplus-fabric-1.21.6-1.21.8+v1.0.1.jar` |
+| 1.21.9 – 1.21.10 | `antimojangplus-fabric-1.21.9-1.21.10+v1.0.1.jar` |
+| 1.21.11 | `antimojangplus-fabric-1.21.11+v1.0.1.jar` |
+| 26.1 – 26.1.2 | `antimojangplus-fabric-26.1-26.1.2+v1.0.1.jar` |
+| 26.2 | `antimojangplus-fabric-26.2+v1.0.1.jar` |
+| 26.3 | `antimojangplus-fabric-26.3+v1.0.1.jar` |
+| 26.4 | `antimojangplus-fabric-26.4+v1.0.1.jar` |
 
 All targets compile in CI. In-game testing was not done on every version.
 
@@ -129,6 +129,7 @@ multiplayer server list, or use Mod Menu.
 | `signingMode` | `SIGN` | Chat signing: `SIGN` or `OFF` |
 | `disableTelemetry` | `true` | Block Mojang telemetry |
 | `bypassNameBan` | `true` | Skip the local name-ban screen |
+| `allowAllBlockedServers` | `true` | Allow any server on Mojang's blocked list (`false` = only the allowlist) |
 | `packetRateLimitEnabled` | `true` | Enable the inbound packet rate limit |
 | `maxPacketsPerSecond` | `10000` | Per-packet-type limit (100 – 1,000,000) |
 | `abuseBlockingEnabled` | `true` | `true` blocks repeats, `false` only logs |
@@ -157,6 +158,7 @@ multiplayer server list, or use Mod Menu.
     "signingMode": "SIGN",
     "disableTelemetry": true,
     "bypassNameBan": true,
+    "allowAllBlockedServers": true,
     "packetRateLimitEnabled": true,
     "maxPacketsPerSecond": 10000,
     "abuseBlockingEnabled": true,

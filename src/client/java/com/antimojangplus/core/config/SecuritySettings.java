@@ -108,6 +108,9 @@ public class SecuritySettings {
     // Merged AnarchyMod-derived option: local allowed server domains.
     private Set<String> customDomains = new HashSet<>();
 
+    // Merged AnarchyMod-derived option: allow every server on Mojang's blocked list.
+    private boolean allowAllBlockedServers = true;
+
     // Unified network protection: inbound packet rate limiting (anti resource exhaustion).
     private boolean packetRateLimitEnabled = true;
     private int maxPacketsPerSecond = 10_000;
@@ -214,6 +217,9 @@ public class SecuritySettings {
     public Set<String> getCustomDomains() { return customDomains; }
     public void setCustomDomains(Set<String> domains) { this.customDomains = domains != null ? domains : new HashSet<>(); }
 
+    public boolean isAllowAllBlockedServers() { return allowAllBlockedServers; }
+    public void setAllowAllBlockedServers(boolean allow) { this.allowAllBlockedServers = allow; }
+
     public boolean isPacketRateLimitEnabled() { return packetRateLimitEnabled; }
     public void setPacketRateLimitEnabled(boolean enabled) { this.packetRateLimitEnabled = enabled; }
     public int getMaxPacketsPerSecond() { return maxPacketsPerSecond; }
@@ -289,6 +295,7 @@ public class SecuritySettings {
         json.addProperty("signingMode", signingMode.name());
         json.addProperty("disableTelemetry", disableTelemetry);
         json.addProperty("bypassNameBan", bypassNameBan);
+        json.addProperty("allowAllBlockedServers", allowAllBlockedServers);
         json.addProperty("packetRateLimitEnabled", packetRateLimitEnabled);
         json.addProperty("maxPacketsPerSecond", maxPacketsPerSecond);
         json.addProperty("abuseBlockingEnabled", abuseBlockingEnabled);
@@ -379,6 +386,7 @@ public class SecuritySettings {
         }
         if (json.has("disableTelemetry")) s.disableTelemetry = json.get("disableTelemetry").getAsBoolean();
         if (json.has("bypassNameBan")) s.bypassNameBan = json.get("bypassNameBan").getAsBoolean();
+        if (json.has("allowAllBlockedServers")) s.allowAllBlockedServers = json.get("allowAllBlockedServers").getAsBoolean();
         if (json.has("packetRateLimitEnabled")) s.packetRateLimitEnabled = json.get("packetRateLimitEnabled").getAsBoolean();
         if (json.has("maxPacketsPerSecond")) s.maxPacketsPerSecond = json.get("maxPacketsPerSecond").getAsInt();
         if (json.has("abuseBlockingEnabled")) s.abuseBlockingEnabled = json.get("abuseBlockingEnabled").getAsBoolean();
@@ -451,6 +459,7 @@ public class SecuritySettings {
         this.signingMode = other.signingMode;
         this.disableTelemetry = other.disableTelemetry;
         this.bypassNameBan = other.bypassNameBan;
+        this.allowAllBlockedServers = other.allowAllBlockedServers;
         this.customDomains = new HashSet<>(other.customDomains);
         this.packetRateLimitEnabled = other.packetRateLimitEnabled;
         this.maxPacketsPerSecond = other.maxPacketsPerSecond;

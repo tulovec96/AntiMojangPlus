@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 — 2026-12-24
+
+- Added `allowAllBlockedServers` (default `true`). The blocked-server check now lets
+  every server through while the module is enabled. Set it to `false` to return to the
+  built-in and custom domain allowlist only.
+
+
 ## 1.0.0 - Unified merge
 
 ### Merged from

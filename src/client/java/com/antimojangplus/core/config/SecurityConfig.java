@@ -327,6 +327,11 @@ public class SecurityConfig {
         return settings.isBypassNameBan();
     }
 
+    /** When true, the blocked-server check lets every server through. */
+    public boolean isAllowAllBlockedServers() {
+        return settings.isAllowAllBlockedServers();
+    }
+
     public boolean isAbuseBlockingEnabled() {
         return settings.isAbuseBlockingEnabled();
     }

@@ -16,6 +16,7 @@
     "signingMode": "SIGN",
     "disableTelemetry": true,
     "bypassNameBan": true,
+    "allowAllBlockedServers": true,
     "packetRateLimitEnabled": true,
     "maxPacketsPerSecond": 10000,
     "abuseBlockingEnabled": true,

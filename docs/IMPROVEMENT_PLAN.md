@@ -45,7 +45,7 @@ cleaner release process.
 | Versions | 13 Stonecutter targets compile in CI | No runtime boot test on any target |
 | Tests | 81 pure Java tests (validators, rate limiter, abuse tracker, allowlist, permissions) | Config, mixins and UI are untested |
 | Config | One JSON file with validation, clamping and atomic save | Many options are file-only; no schema version |
-| UI | Config screen, account manager, `/antimojangplus` debug command | No full settings UI, profiles, dashboard or log viewer |
+| UI | Settings screen covers 18 options, account manager, `/antimojangplus` debug command | 6 settings are file-only; no profiles, dashboard, search or log viewer |
 | Security | Translation/keybind blocks, local URL block, cache isolation, shader and pack strip, channel and known-pack filters, rate limit, violation tracking | No packet size/depth caps, no per-server profiles, no self-test |
 | Server access | `allowAllBlockedServers` (default on) and domain allowlist | No UI for domains or the allow-all switch |
 | Privacy | Chat signing, telemetry block, name-ban bypass, brand spoof | Tokens stored as plain text, no warning flow |
@@ -55,11 +55,11 @@ cleaner release process.
 ### Known cleanup items
 
 - Remove dead config fields left over from removed OpSec features:
-  `skippedUpdateVersion`, `tamperWarningDismissed`, `alertHintShown` (migrate old files).
-- `docs/MODRINTH.md`, `docs/AUDIT_REPORT.md` and the README stats need a consistency pass.
-- `allowAllBlockedServers` is missing from the settings screen.
-- Many config keys (`customDomains`, `packetRateLimitEnabled`, `maxPacketsPerSecond`,
-  `abuseBlockingEnabled`) have no UI control.
+  `skippedUpdateVersion`, `tamperWarningDismissed` (migrate old files).
+  Keep `alertHintShown`: it is used by `TranslationProtectionHandler` for the one-time hint.
+- `docs/MODRINTH.md`, `docs/AUDIT_REPORT.md` and `docs/ARCHITECTURE.md` need a consistency pass.
+- Six settings are file-only: `bypassNameBan`, `allowAllBlockedServers`, `customDomains`,
+  `packetRateLimitEnabled`, `maxPacketsPerSecond`, `abuseBlockingEnabled`.
 - `SecuritySettings.setAllowAllBlockedServers` has no caller yet (reserved for UI).
 
 ---
@@ -100,20 +100,20 @@ cleaner release process.
 
 | ID | P | Effort | Improvement | Done when |
 |---|---|---|---|---|
-| SEC-01 | P0 | M | Packet size and NBT depth caps with safe defaults and config limits | Oversized or deeply nested packets are dropped and logged; tests cover limits |
+| SEC-01 | P0 | M | Stricter app-level packet size and NBT depth caps beyond vanilla/Netty limits, with explicit constants and config bounds | Oversized or deeply nested packets are dropped and logged; tests cover limits |
 | SEC-02 | P0 | M | Startup self-test: check mixins applied and config valid, show result | Startup log and UI show pass/fail per module |
 | SEC-03 | P1 | M | Resource-pack URL scheme allowlist (`http`, `https` only by default) | `file:`, `ftp:`, `jar:`, `data:` and other schemes are blocked |
 | SEC-04 | P1 | M | Full address range checks: IPv4-mapped IPv6, CGNAT, multicast, link-local, broadcast, reserved | Unit tests cover every range and hostname form |
 | SEC-05 | P1 | M | DNS answer check on every redirect hop, with short TTL cache | Redirect to a private address is always blocked |
 | SEC-06 | P1 | M | Chat component and translation key length limits before decode | Huge keys or arguments are rejected without freeze |
 | SEC-07 | P1 | M | Per-server protection profiles (rules per host) | Changing servers applies its profile; fallback to global |
-| SEC-08 | P1 | S | Optional deny-rule test in the config UI ("test hostname") | Shows which rule would match and why |
+| SEC-08 | P1 | S | Inline hostname rule tester in server-access settings, shared with the profile editor | Shows which rule would match and why |
 | SEC-09 | P2 | M | Command suggestion and chat tab-completion probe filter | Server-sent completion probes do not reveal mod commands |
 | SEC-10 | P2 | M | Scoreboard, team and title packet length/format validation | Malformed or huge scoreboard data is rejected safely |
-| SEC-11 | P2 | M | Block server-supplied custom font and glyph probes from unknown packs | Vanilla-only glyphs in probes; tests cover it |
+| SEC-11 | P2 | M | Evaluate filtering server-pack custom fonts and glyphs used as probes (default off; can break custom pack visuals) | Tradeoff documented; opt-in filter has tests and a clear warning |
 | SEC-12 | P2 | M | Known-pack whitelist UI with dependency closure preview | User sees exactly which mods are exposed and can toggle per mod |
 | SEC-13 | P2 | S | Log every block with module, rule and short reason; no secrets | Log line format is stable and covered by tests |
-| SEC-14 | P3 | L | Optional scriptable rules (local file, no remote fetch) for advanced users | Rules load locally, validate strictly and can be disabled |
+| SEC-14 | P3 | L | Optional declarative rules file for advanced users (local data only, no code execution, no remote fetch) | Strict parser loads local data, rejects unknown fields and can be disabled |
 
 ### 5.2 Network protection (NET)
 
@@ -121,7 +121,7 @@ cleaner release process.
 |---|---|---|---|---|
 | NET-01 | P0 | M | Per-channel rate limit in addition to per-packet-type limit | Burst on one custom channel is capped separately |
 | NET-02 | P1 | S | Configurable burst size and refill rate in the UI | Values clamped and saved; tests cover edge values |
-| NET-03 | P1 | M | Adaptive limiter: warn once, then slow or block under flood | Flood test shows bounded memory and CPU |
+| NET-03 | P1 | M | Adaptive limiter: if one packet type drops more than N packets/sec, raise the log level and drop only that type; reset after 60s quiet | Flood test shows bounded memory and CPU, no global block, and clean recovery |
 | NET-04 | P1 | S | Packet drop counters shown on the dashboard | Counters survive until reset and update live |
 | NET-05 | P2 | S | Channel allowlist and denylist per server profile | Rule order and conflicts are tested |
 | NET-06 | P2 | S | Validate all identifier namespaces and paths before use, not only on decode | Malformed identifiers never reach mod code |
@@ -133,32 +133,33 @@ cleaner release process.
 | ID | P | Effort | Improvement | Done when |
 |---|---|---|---|---|
 | PRIV-01 | P0 | M | First-run warning that tokens are stored in plain text, with "open folder" and "clear all" buttons | User sees the warning once; clearing removes the file |
-| PRIV-02 | P1 | M | Optional OS keychain storage (Windows Credential Manager, macOS Keychain, libsecret) behind a setting | Tokens move out of JSON; fallback is documented |
+| PRIV-02 | P1 | M | Optional OS keychain storage behind a setting; first choose one library or native command path for Windows Credential Manager, macOS Keychain and libsecret | Written dependency decision; tokens move out of JSON; JSON fallback documented |
 | PRIV-03 | P1 | S | Clipboard auto-clear after account export or token copy | Clipboard clears after 30 seconds if unchanged |
 | PRIV-04 | P1 | S | Token redaction test suite for every log and error path | Tests feed fake tokens and assert no output contains them |
 | PRIV-05 | P1 | M | Session health screen: token expiry, refresh status, last error | Refresh failures show a clear action, not a stack trace |
 | PRIV-06 | P2 | M | Multiple account profiles with a safe switch flow | Account switch never leaks old tokens to logs |
-| PRIV-07 | P2 | S | "Sign out everywhere" bulk refresh-token revoke (local + prompt) | User gets clear instructions and local cleanup |
-| PRIV-08 | P3 | M | Screenshot/screen-share guard for account tokens in UI fields | Fields mask tokens by default; reveal requires a click |
+| PRIV-07 | P2 | S | "Sign out everywhere": clear all local accounts and open the official Microsoft account page (no automatic remote revoke claim) | Local files removed; official link shown; test covers cleanup |
+| PRIV-08 | P3 | M | Token field masking in account and diagnostics UI (a mod cannot block OS screenshots) | Tokens hidden by default; reveal requires a click; diagnostics never include them |
 
 ### 5.4 Config and settings UX (CFG)
 
 | ID | P | Effort | Improvement | Done when |
 |---|---|---|---|---|
 | CFG-01 | P0 | M | Add config `schemaVersion` and step-by-step migrations | Old configs load, migrate and save without data loss |
-| CFG-02 | P0 | S | Remove dead fields (`skippedUpdateVersion`, `tamperWarningDismissed`, `alertHintShown`) | Fields are migrated out and no longer written |
-| CFG-03 | P0 | M | Expose every setting in the UI, including `allowAllBlockedServers`, domains, rate limit and abuse policy | No file-only setting remains except advanced rules |
+| CFG-02 | P0 | S | Remove dead fields (`skippedUpdateVersion`, `tamperWarningDismissed`); keep `alertHintShown` | Removed fields migrate out and are no longer written; one-time hint still works |
+| CFG-03 | P1 | M | Expose all six file-only settings in the UI: `bypassNameBan`, `allowAllBlockedServers`, domains, rate limit (two keys) and abuse policy | None of the six file-only settings remain |
 | CFG-04 | P1 | M | Settings screen redesign: tabs, search, tooltips, per-section reset | All settings reachable in under 3 clicks |
 | CFG-05 | P1 | M | Presets: Balanced, Max Privacy, Compatibility, Custom | Applying a preset shows a diff before saving |
 | CFG-06 | P1 | S | Export and import config with validation and preview | Bad files are rejected; valid files apply atomically |
 | CFG-07 | P1 | S | Config backup on save (keep last N backups) and restore button | Backups capped in count and size |
 | CFG-08 | P1 | S | Reset all settings to defaults with confirmation | Config returns to documented defaults |
-| CFG-09 | P1 | S | Warn when unsafe combinations are active (for example allow-all plus spoof off) | Warnings are non-blocking and explain the risk |
-| CFG-10 | P2 | M | Per-server profiles editor with copy and delete | Profile matches host rules and falls back cleanly |
+| CFG-09 | P1 | S | Warn on unsafe combinations: allow-all blocklist bypass on, spoof off, chat signing off, debug command on | Non-blocking warnings list the active risk and a one-click fix |
+| CFG-10 | P1 | M | Per-server profiles editor with copy and delete | Profile matches host rules and falls back cleanly |
 | CFG-11 | P2 | S | Onboarding wizard for first launch (3–4 steps) | New users finish setup with sensible defaults |
 | CFG-12 | P2 | S | Live config reload from file without restart (optional toggle) | Manual reload button works; invalid file keeps old config |
 | CFG-13 | P2 | S | Recently changed settings list | Shows current version vs last saved session |
 | CFG-14 | P3 | S | Keybind to open settings and a panic key to pause all protections | Toggles state, shows toast, and does not edit config |
+| CFG-15 | P0 | S | Explicit warning and confirmation when `allowAllBlockedServers` is on, plus a one-click switch to allowlist-only mode | User confirms before enabling; warning says Mojang's blocklist is off |
 
 ### 5.5 Dashboard, logs and diagnostics (UI)
 
@@ -169,7 +170,7 @@ cleaner release process.
 | UI-03 | P1 | S | "Check my exposure" self-test button: runs local checks and shows a report | Report lists active protections and warnings |
 | UI-04 | P1 | S | Status/conflict screen: warn if original four mods are installed | Clear message with conflict list |
 | UI-05 | P2 | M | Rotating log files with size cap and retention setting | Old logs rotate and delete; disk use is bounded |
-| UI-06 | P2 | S | Redacted diagnostics export (config summary + recent logs + jar versions) | Export contains no tokens, hosts or IPs |
+| UI-06 | P2 | S | Redacted diagnostics export and bug-report report page (config summary + recent logs + jar versions) | Export contains no tokens, hosts or IPs and can be copied from the UI |
 | UI-07 | P2 | S | Toast and alert preferences per category | Users can silence noisy alerts per module |
 | UI-08 | P3 | S | Simple charts for blocked packets over the last hour | Charts use local counters only |
 
@@ -188,7 +189,7 @@ cleaner release process.
 
 | ID | P | Effort | Improvement | Done when |
 |---|---|---|---|---|
-| ARCH-01 | P0 | M | Separate pure policy code from Minecraft-dependent code via clear package rules | Tests compile policy classes without Minecraft jars |
+| ARCH-01 | P1 | M | Separate pure policy code from Minecraft-dependent code via clear package rules | Tests compile policy classes without Minecraft jars |
 | ARCH-02 | P1 | M | Immutable settings snapshot for hot paths (packet filter, URL guard) | No shared mutable state is read on packet threads |
 | ARCH-03 | P1 | S | Add Checkstyle or Spotless and a `check` task to CI | Style check runs on every push and PR |
 | ARCH-04 | P1 | M | Add SpotBugs/Error Prone where compatible, with a baseline | No new high-severity findings in changed code |
@@ -203,13 +204,11 @@ cleaner release process.
 | ID | P | Effort | Improvement | Done when |
 |---|---|---|---|---|
 | TEST-01 | P0 | M | Config tests: defaults, bad JSON, clamping, migrations, save/load round trip | Every config key has at least one test |
-| TEST-02 | P0 | S | Mixin config validation test: every jar's mixin list points to a class in the jar | Test runs over all 13 built jars |
-| TEST-03 | P0 | S | Release jar content test: `fabric.mod.json`, icon, license, no dev files | Automated in CI before publish |
+| TEST-02 | P0 | S | Built jar validation test for all 13 jars: metadata, mixin classes in jar, license, icon, no dev files | CI runs it before publish and fails on any mismatch |
 | TEST-04 | P1 | M | Expand validator tests with fuzz/property cases (hostnames, IDs, URLs, limits) | Thousands of generated inputs run without crash or leak |
 | TEST-05 | P1 | M | Rate limiter and abuse tracker tests for time, burst, eviction and caps | Deterministic clock tests cover boundaries |
 | TEST-06 | P1 | M | Security logger redaction tests for tokens, passwords, headers and URLs | Secret-shaped strings never appear in output |
-| TEST-07 | P1 | S | Add a smoke test script for built jars: open zip, check metadata and mixins | Script fails the build on mismatch |
-| TEST-08 | P2 | L | Automated client test harness (launch with virtual display, open menu, join local test server) | At least three targets run in CI nightly |
+| TEST-08 | P2 | L | Automated client test harness: Xvfb virtual display, software OpenGL, local Fabric test server, CI time budget and account setup decided first | At least three targets run in CI nightly |
 | TEST-09 | P2 | M | Manual test checklist per feature with expected log lines | Checklist lives in `docs/TESTING.md` |
 | TEST-10 | P3 | M | Coverage report for pure core classes with a minimum threshold | CI shows coverage trend; core stays above threshold |
 
@@ -227,7 +226,7 @@ cleaner release process.
 | CI-08 | P1 | S | Changelog check: tag version matches `mod_version` and changelog entry exists | Wrong version tag fails fast |
 | CI-09 | P2 | M | Add release notes from `CHANGELOG.md` section instead of only commit text | Release body shows curated notes |
 | CI-10 | P2 | S | Add Java dependency locking or verification metadata | Dependency changes are reviewable in diffs |
-| CI-11 | P2 | M | Modrinth publish job (dry run by default, real publish on release) | Version, game versions, changelog and files upload correctly |
+| CI-11 | P2 | M | Modrinth publish job (dry run by default, real publish on release); prerequisites: `MODRINTH_TOKEN` secret, project ID, game-version mapping for all 13 targets | Dry run passes and real publish uploads version, game versions, changelog and files |
 | CI-12 | P3 | M | Artifact attestations or signed releases | Release page shows verification info |
 
 ### 5.10 Performance (PERF)
@@ -245,8 +244,8 @@ cleaner release process.
 |---|---|---|---|---|
 | DOC-01 | P0 | S | Update `docs/MODRINTH.md` for all 13 versions, Java requirements and new options | Text matches `v1.0.1` features |
 | DOC-02 | P0 | S | Add `SECURITY.md` with reporting steps and supported versions | Reporter knows where to send issues privately |
-| DOC-03 | P0 | S | Add `CONTRIBUTING.md` with build, test and version-target rules | A new contributor can build and test from it |
-| DOC-04 | P1 | S | Update audit report and README with `allowAllBlockedServers`, profiles and test status | No stale "1.21.11 only" claims remain |
+| DOC-03 | P1 | S | Add `CONTRIBUTING.md` with build, test and version-target rules | A new contributor can build and test from it |
+| DOC-04 | P1 | S | Update audit report, README and `ARCHITECTURE.md` (`DomainAllowlist.allows`, profiles, test status, new options) | No stale "1.21.11 only" claims or old API names remain |
 | DOC-05 | P1 | S | Add screenshots and a short GIF to README and Modrinth text | Images show real UI and match the current version |
 | DOC-06 | P1 | S | Issue templates (bug, compatibility, feature) and PR template | Templates ask for version, log and steps |
 | DOC-07 | P1 | S | Add `docs/TESTING.md` with manual checklist for all 13 targets | Checklist can be repeated for each release |
@@ -270,9 +269,8 @@ cleaner release process.
 | ID | P | Effort | Improvement | Done when |
 |---|---|---|---|---|
 | FUT-01 | P2 | L | Safe mode: if a crash is tied to the mod, offer startup with protections off | Recovery screen appears once and is testable |
-| FUT-02 | P2 | M | Protection report page that can be attached to bug reports | Report is redacted and easy to copy |
 | FUT-03 | P3 | L | Built-in test server harness for reproducible exploit checks | Local checks prove each protection blocks its target |
-| FUT-04 | P3 | M | Optional Modrinth/CurseForge update notice that is opt-in and off by default | No network call unless the user enables it |
+| FUT-04 | P3 | M | Local rule simulator: test a sample hostname or packet metadata against current rules | Simulator uses the same decision code as the live guards |
 | FUT-05 | P3 | M | Profile sync via local file export (no cloud) | Import/export works across devices safely |
 
 ---
@@ -285,13 +283,12 @@ cleaner release process.
 
 Must finish:
 - SEC-01, SEC-02, NET-01
-- CFG-01, CFG-02, CFG-03
+- CFG-01, CFG-02, CFG-15
 - PRIV-01
 - COMPAT-01
-- ARCH-01
-- TEST-01, TEST-02, TEST-03
+- TEST-01, TEST-02
 - CI-01, CI-02, CI-03
-- DOC-01, DOC-02, DOC-03
+- DOC-01, DOC-02
 
 Exit criteria:
 - Every config key round-trips in tests.
@@ -304,11 +301,12 @@ Exit criteria:
 **Goal:** users can see and manage everything from the game.
 
 Must finish:
-- All CFG P1 items, UI-01 to UI-04, SEC-03 to SEC-08
+- All CFG P1 items (including CFG-03 and CFG-10), UI-01 to UI-04, SEC-03 to SEC-08
 - NET-02 to NET-04
 - PRIV-02 to PRIV-05
+- ARCH-01, PERF-01, PERF-02
 - CI-04 to CI-08
-- DOC-04 to DOC-07, A11Y-01 to A11Y-03
+- DOC-03 to DOC-07, A11Y-01 to A11Y-03
 
 Exit criteria:
 - No file-only settings.
@@ -322,8 +320,8 @@ Exit criteria:
 
 Must finish:
 - SEC P2 items, NET P2 items, PRIV-06/07
-- CFG-10 to CFG-13, UI-05/06
-- TEST-04 to TEST-09, CI-09 to CI-11
+- CFG-11 to CFG-13, UI-05, UI-06
+- TEST-04 to TEST-06, TEST-08, TEST-09, CI-09 to CI-11
 - ARCH-03/04/05, DOC-08/09/10
 
 Exit criteria:
@@ -399,7 +397,7 @@ Must finish:
 | Config keys covered by tests | 0 | 100% |
 | Targets with runtime smoke test | 0 | 13 |
 | Targets proven by automated client test | 0 | 3+ |
-| File-only settings | 5+ | 0 |
+| File-only settings | 6 | 0 |
 | Release assets verified in CI | Partial | 100% with checksums |
 | Time to build all versions in CI | ~3–5 min | Under 4 min |
 | High severity audit findings open | 0 | 0 |
@@ -426,9 +424,9 @@ Must finish:
 Do these in order for the next release:
 
 1. CFG-01 and CFG-02: schema version, migrations, remove dead fields.
-2. TEST-01, TEST-02, TEST-03: config tests plus jar and mixin validation in CI.
+2. TEST-01, TEST-02: config tests plus built-jar validation in CI.
 3. SEC-01 and NET-01: packet size/depth limits and per-channel rate limit.
-4. SEC-02 and UI-03: startup self-test and "Check my exposure" screen.
+4. SEC-02 and CFG-15: startup self-test and the allow-all blocked-server warning.
 5. CFG-03: expose all settings, including `allowAllBlockedServers`, in the UI.
 6. PRIV-01: plain-text token warning with clear-all action.
 7. COMPAT-01: runtime smoke test on all 13 targets with a written checklist.

@@ -16,21 +16,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Mixin(ClientBrandRetriever.class)
 public class ClientBrandRetrieverMixin {
-    
+
     @Unique
     private static final AtomicBoolean antimojangplus$logged = new AtomicBoolean(false);
-    
+
     @Inject(method = "getClientModName", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onGetClientModName(CallbackInfoReturnable<String> cir) {
         SecurityConfig config = SecurityConfig.getInstance();
-        
+
         if (config.shouldSpoofBrand()) {
             String spoofedBrand = config.getSettings().getEffectiveBrand();
-            
+
             if (antimojangplus$logged.compareAndSet(false, true)) {
                 AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] ClientBrandRetriever active - spoofing brand as: {}", spoofedBrand);
             }
-            
+
             cir.setReturnValue(spoofedBrand);
         }
     }

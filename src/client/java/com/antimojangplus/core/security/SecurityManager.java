@@ -1,5 +1,7 @@
 package com.antimojangplus.core.security;
 
+import com.antimojangplus.core.policy.AuditLog;
+import com.antimojangplus.core.policy.SecurityMetrics;
 import com.antimojangplus.monitoring.AbuseTracker;
 import com.antimojangplus.monitoring.SecurityLogger;
 
@@ -11,9 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Central security orchestrator. All modules report through this class so
  * violations, rate limits and decisions share one policy and one log stream.
  *
- * <p>Fail-secure behaviour: unknown modules and unset flags default to enabled.
- * Blocking is configurable and is never a destructive punishment (it only drops
- * or rejects the single offending request).</p>
+ * <p>Fail-secure behaviour: unknown modules and unset flags default to enabled,
+ * unless the user paused all protections (panic mode or safe mode). Blocking is
+ * configurable and is never a destructive punishment.</p>
  */
 public final class SecurityManager {
 
@@ -22,7 +24,10 @@ public final class SecurityManager {
     private final Map<SecurityModule, Boolean> enabled = new EnumMap<>(SecurityModule.class);
     private final AbuseTracker abuseTracker = new AbuseTracker(10, 10_000L, 512);
     private final Map<String, Integer> violationCounts = new ConcurrentHashMap<>();
+    private final SecurityMetrics metrics = new SecurityMetrics();
     private volatile boolean abuseBlockingEnabled = true;
+    private volatile boolean paused = false;
+    private volatile String pauseReason = "";
 
     private SecurityManager() {
         for (SecurityModule module : SecurityModule.values()) {
@@ -35,6 +40,7 @@ public final class SecurityManager {
     }
 
     public boolean isModuleEnabled(SecurityModule module) {
+        if (paused) return false;
         if (module == null) return true; // fail secure
         return enabled.getOrDefault(module, true);
     }
@@ -51,6 +57,29 @@ public final class SecurityManager {
         return abuseBlockingEnabled;
     }
 
+    /** Runtime pause used by panic mode and safe mode; never edits the config file. */
+    public void setPaused(boolean value, String reason) {
+        this.paused = value;
+        this.pauseReason = value && reason != null ? reason : "";
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    public String getPauseReason() {
+        return pauseReason;
+    }
+
+    public boolean togglePaused(String reason) {
+        setPaused(!paused, reason);
+        return paused;
+    }
+
+    public SecurityMetrics getMetrics() {
+        return metrics;
+    }
+
     public SecurityDecision decide(SecurityModule module, String subject) {
         if (!isModuleEnabled(module)) return SecurityDecision.ALLOW;
         AbuseTracker.Response response = abuseTracker.record(subject, System.currentTimeMillis(), abuseBlockingEnabled);
@@ -62,11 +91,19 @@ public final class SecurityManager {
     }
 
     public void reportViolation(SecurityModule module, String subject, String detail) {
-        String key = (module == null ? "unknown" : module.name()) + ":" + (subject == null ? "unknown" : subject);
+        reportBlock(module, "policy", subject, detail);
+    }
+
+    /** Record a blocked request with module, rule id and a short reason (SEC-13). */
+    public void reportBlock(SecurityModule module, String rule, String subject, String detail) {
+        String moduleName = module == null ? "general" : module.name();
+        String key = moduleName + ":" + (subject == null ? "unknown" : subject);
         violationCounts.merge(key, 1, (a, b) -> a >= Integer.MAX_VALUE ? a : a + b);
         if (violationCounts.size() > 512) violationCounts.clear();
-        SecurityLogger.security(module == null ? "general" : module.name(),
-                (subject == null ? "unknown" : subject) + " - " + (detail == null ? "" : detail));
+        metrics.recordBlock(moduleName);
+        SecurityLogger.block(moduleName, rule == null ? "policy" : rule,
+                subject == null ? "unknown" : subject,
+                detail == null ? "" : detail);
         abuseTracker.record(subject == null ? "unknown" : subject, System.currentTimeMillis(), abuseBlockingEnabled);
     }
 
@@ -78,5 +115,11 @@ public final class SecurityManager {
     public void resetRuntimeState() {
         abuseTracker.reset();
         violationCounts.clear();
+    }
+
+    /** Clear in-memory log viewer entries and counters (dashboard action). */
+    public void clearDiagnostics() {
+        AuditLog.clear();
+        metrics.reset();
     }
 }

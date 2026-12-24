@@ -30,33 +30,33 @@ import java.util.List;
  * also hidden on 26.1+ (see SecurityConfigScreen).
  */
 public class MeteorMixinCanceller implements MixinCanceller {
-    
+
     private static final Logger LOGGER = LoggerFactory.getLogger("AntiMojangPlus");
     private static final String METEOR_MIXIN = "meteordevelopment.meteorclient.mixin.AbstractSignEditScreenMixin";
-    
+
     private static final boolean meteorFixEnabled;
     private static final boolean meteorPresent;
-    
+
     // Track the value that was applied at startup for UI comparison
     private static final boolean appliedMeteorFix;
-    
+
     static {
         // Check if Meteor Client is installed
         meteorPresent = FabricLoader.getInstance().isModLoaded("meteor-client");
-        
+
         // Read config to check if Meteor Fix is enabled
         meteorFixEnabled = readMeteorFixSetting();
-        
+
         // Store what was actually applied (only effective if Meteor is present)
         appliedMeteorFix = meteorPresent && meteorFixEnabled;
-        
+
         if (meteorPresent && meteorFixEnabled) {
             LOGGER.info("[AntiMojangPlus] Meteor Client detected - Meteor Fix enabled, will disable Meteor's broken key resolution protection");
         } else if (meteorPresent) {
             LOGGER.warn("[AntiMojangPlus] Meteor Client detected - Meteor Fix is DISABLED. Meteor's translation protection may expose your mods to servers!");
         }
     }
-    
+
     /**
      * Returns whether Meteor Fix was applied at game startup.
      * Used by the config screen to determine if the setting has changed.
@@ -64,7 +64,7 @@ public class MeteorMixinCanceller implements MixinCanceller {
     public static boolean wasAppliedAtStartup() {
         return appliedMeteorFix;
     }
-    
+
     /**
      * Returns whether the current config setting differs from what was applied at startup.
      * If true, a game restart is needed for the change to take effect.
@@ -75,56 +75,56 @@ public class MeteorMixinCanceller implements MixinCanceller {
         }
         return currentSetting != appliedMeteorFix;
     }
-    
+
     /**
      * Read the meteorFix setting directly from the config file.
      * This runs very early before the full mod initialization, so we can't use SecurityConfig.
-     * 
+     *
      * Meteor Fix is only effective when:
      * 1. translationProtection is enabled (default: true)
      * 2. meteorFix is enabled (default: true)
      */
     private static boolean readMeteorFixSetting() {
         Path configPath = FabricLoader.getInstance().getConfigDir().resolve("antimojangplus.json");
-        
+
         if (!Files.exists(configPath)) {
             // Default to enabled
             return true;
         }
-        
+
         try {
             String content = Files.readString(configPath);
             if (content == null || content.trim().isEmpty()) {
                 return true;
             }
-            
+
             JsonObject json = JsonParser.parseString(content).getAsJsonObject();
-            
+
             // Check settings
             if (json.has("settings")) {
                 JsonObject settings = json.getAsJsonObject("settings");
-                
+
                 // If translation protection is disabled, Meteor Fix is also disabled
                 if (settings.has("translationProtection") && !settings.get("translationProtection").getAsBoolean()) {
                     LOGGER.info("[AntiMojangPlus] Key resolution protection is disabled, Meteor Fix will not apply");
                     return false;
                 }
-                
+
                 // Check meteorFix setting
                 if (settings.has("meteorFix")) {
                     return settings.get("meteorFix").getAsBoolean();
                 }
             }
-            
+
             // Default to enabled
             return true;
-            
+
         } catch (IOException | com.google.gson.JsonSyntaxException | IllegalStateException e) {
             LOGGER.warn("[AntiMojangPlus] Could not read config for Meteor Fix setting, defaulting to enabled: {}", e.getMessage());
             return true;
         }
     }
-    
+
     @Override
     public boolean shouldCancel(List<String> targetClassNames, String mixinClassName) {
         //? if >=26.1 {

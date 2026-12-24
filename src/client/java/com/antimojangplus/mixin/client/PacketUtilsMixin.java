@@ -4,6 +4,7 @@ package com.antimojangplus.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.antimojangplus.monitoring.PacketContext;
+import com.antimojangplus.network.NetworkGuard;
 import com.antimojangplus.exploit_prevention.TranslationProtectionHandler;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
@@ -25,7 +26,9 @@ public class PacketUtilsMixin {
         PacketContext.setPacketName(instance);
         PacketContext.setProcessingPacket(true);
         try {
-            original.call(instance, listener);
+            if (NetworkGuard.allowInboundPacket(PacketContext.getPacketName())) {
+                original.call(instance, listener);
+            }
         } finally {
             PacketContext.setProcessingPacket(false);
         }

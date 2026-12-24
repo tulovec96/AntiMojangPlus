@@ -14,7 +14,7 @@ import java.util.concurrent.Executor;
 
 @Mixin(value = MinecraftServicesUserApiService.class, remap = false)
 public class YggdrasilUserApiServiceMixin {
-    
+
     @Inject(method = "newTelemetrySession", at = @At("HEAD"), cancellable = true)
     private void antimojangplus$disableTelemetrySession(Executor executor, CallbackInfoReturnable<TelemetrySession> info) {
         if (SecurityConfig.getInstance().shouldDisableTelemetry()) {
@@ -35,16 +35,16 @@ import java.util.concurrent.Executor;
 
 /**
  * Mixin to disable telemetry session creation.
- * 
+ *
  * This prevents the creation of telemetry sessions that would send data to Mojang.
  * By returning TelemetrySession.DISABLED, no telemetry data is collected or sent.
- * 
+ *
  * Based on No Chat Reports by Aizistral-Studios:
  * https://github.com/Aizistral-Studios/No-Chat-Reports
  */
 @Mixin(value = YggdrasilUserApiService.class, remap = false)
 public class YggdrasilUserApiServiceMixin {
-    
+
     /**
      * Disable telemetry session creation by returning a disabled session.
      */

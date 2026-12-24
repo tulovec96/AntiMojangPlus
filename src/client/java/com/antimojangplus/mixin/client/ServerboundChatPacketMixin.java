@@ -26,22 +26,22 @@ import java.time.Instant;
  */
 @Mixin(ServerboundChatPacket.class)
 public class ServerboundChatPacketMixin {
-    
+
     //? if >=26.3 {
     /*@Final
     @Mutable
     @Shadow
     private Optional<MessageSignature> signature;
-    
+
     @Inject(method = "<init>(Ljava/lang/String;Ljava/time/Instant;JLjava/util/Optional;Lnet/minecraft/network/chat/LastSeenMessages$Update;)V", at = @At("TAIL"))
-    private void antimojangplus$stripSignatureOnInit(String message, Instant timeStamp, long salt, 
+    private void antimojangplus$stripSignatureOnInit(String message, Instant timeStamp, long salt,
             Optional<MessageSignature> signature, LastSeenMessages.Update lastSeenMessages, CallbackInfo ci) {
         if (SecurityConfig.getInstance().shouldNotSign()) {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] signing OFF —stripping chat signature");
             this.signature = Optional.empty();
         }
     }
-    
+
     @Inject(method = "signature", at = @At("HEAD"), cancellable = true)
     private void antimojangplus$stripSignatureOnGet(CallbackInfoReturnable<Optional<MessageSignature>> info) {
         if (SecurityConfig.getInstance().shouldNotSign()) {
@@ -55,19 +55,19 @@ public class ServerboundChatPacketMixin {
     @Mutable
     @Shadow
     private MessageSignature signature;
-    
+
     /**
      * Strip signature from packet on construction when signing is OFF.
      */
     @Inject(method = "<init>(Ljava/lang/String;Ljava/time/Instant;JLnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/network/chat/LastSeenMessages$Update;)V", at = @At("TAIL"))
-    private void antimojangplus$stripSignatureOnInit(String message, Instant timeStamp, long salt, 
+    private void antimojangplus$stripSignatureOnInit(String message, Instant timeStamp, long salt,
             MessageSignature signature, LastSeenMessages.Update lastSeenMessages, CallbackInfo ci) {
         if (SecurityConfig.getInstance().shouldNotSign()) {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] signing OFF —stripping chat signature");
             this.signature = null;
         }
     }
-    
+
     /**
      * Return null from the signature accessor when signing is OFF.
      */

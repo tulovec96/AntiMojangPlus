@@ -12,6 +12,7 @@ public enum SecurityModule {
     SHADER_OVERRIDE_STRIP(Category.EXPLOIT_PREVENTION, true),
     SERVER_PACK_STRIP(Category.EXPLOIT_PREVENTION, false),
     METEOR_FIX(Category.EXPLOIT_PREVENTION, true),
+    COMPONENT_LIMIT(Category.EXPLOIT_PREVENTION, true),
 
     // Identity / fingerprinting
     BRAND_SPOOFING(Category.RUNTIME_PROTECTION, false),
@@ -20,7 +21,10 @@ public enum SecurityModule {
 
     // Network
     PACKET_RATE_LIMIT(Category.NETWORK_SECURITY, true),
+    PACKET_SIZE_LIMIT(Category.NETWORK_SECURITY, true),
+    CHANNEL_RATE_LIMIT(Category.NETWORK_SECURITY, true),
     CHANNEL_VALIDATION(Category.NETWORK_SECURITY, true),
+    LOCAL_RULES(Category.ACCESS_CONTROL, true),
 
     // Privacy / runtime
     CHAT_SIGNING_CONTROL(Category.RUNTIME_PROTECTION, true),

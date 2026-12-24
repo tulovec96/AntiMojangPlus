@@ -1,5 +1,6 @@
 package com.antimojangplus.mixin.client;
 
+import com.antimojangplus.core.config.OnboardingScreen;
 import com.antimojangplus.core.config.SecurityConfigScreen;
 import com.antimojangplus.utilities.lang.SecurityLang;
 import com.antimojangplus.utilities.lang.SecurityStrings;
@@ -51,6 +52,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
 
         antimojangplus$updateButtonPosition();
         this.addRenderableWidget(this.antimojangplus$settingsButton);
+        OnboardingScreen.openIfFirstRun(this);
     }
 
     //? if >=1.21.9 {

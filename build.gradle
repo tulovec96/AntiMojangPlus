@@ -145,6 +145,9 @@ tasks.withType(ProcessResources).configureEach {
     inputs.property("known_packs_mixin_entry", knownPacksMixinEntry)
     inputs.property("payload_type_registry_mixin_entry", payloadTypeRegistryMixinEntry)
     inputs.property("name_ban_mixin_entry", nameBanMixinEntry)
+    from(rootProject.file("LICENSE")) {
+        rename { "LICENSE_antimojangplus" }
+    }
     filesMatching(["fabric.mod.json", "antimojangplus.client.mixins.json"]) {
         expand(
             "version": project.version,
@@ -168,10 +171,8 @@ java {
     targetCompatibility = JavaVersion.toVersion(javaVersion)
 }
 
-tasks.jar {
-    from("LICENSE") {
-        rename { "${it}_${base.archivesName.get()}" }
-    }
+tasks.withType(Jar).configureEach {
+    duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
 }
 
 publishing {

@@ -433,3 +433,34 @@ Do these in order for the next release:
 8. CI-01, CI-02, CI-03: checksums, pinned actions and jar count check.
 9. DOC-01 to DOC-03: fix Modrinth text, add security and contribution guides.
 10. Release `1.0.2` with the new checks and updated changelog.
+
+
+## Status in 1.0.2
+
+Implemented and covered by the standalone tests, compile matrix or jar validator:
+
+- SEC-01 to SEC-08, SEC-11 to SEC-14 (SEC-09 completion probe filter and SEC-10
+  scoreboard/team/title validation are open).
+- NET-01 to NET-06, NET-08 (NET-07 proxy env handling is open; redirect chain and
+  DNS checks are implemented).
+- PRIV-01, PRIV-03 to PRIV-07 (PRIV-02 keychain is documented in
+  `docs/KEYCHAIN_DECISION.md` and not implemented; PRIV-08 token masking is open).
+- CFG-01 to CFG-13 and CFG-15. CFG-14: `/amp panic` and `/amp status` exist; dedicated
+  keybinds are open.
+- UI-01 to UI-06 (UI-07 per-category alert prefs and UI-08 charts are open; rotating
+  file log exists with fixed constants, no UI retention setting yet).
+- COMPAT-02 (generated README table, not in UI), COMPAT-03 (conflict list in
+  Dashboard), COMPAT-05 (minimum versions from Fabric metadata are not warned in UI).
+- ARCH-01, ARCH-02, ARCH-03 (lightweight style check, no Checkstyle/Spotless),
+  ARCH-07, ARCH-08 (most new UI text uses keys; a few labels are still English).
+- TEST-01, TEST-02, TEST-04, TEST-05, TEST-06, TEST-09 (checklist only).
+- CI-01 to CI-09, CI-11 (Modrinth dry run in CI, real publish only when
+  `MODRINTH_TOKEN` and `MODRINTH_PROJECT_ID` are set).
+
+Open or infrastructure-dependent: SEC-09, SEC-10, NET-07, PRIV-02, PRIV-08, CFG-14 keybinds,
+UI-07, UI-08, COMPAT-01 runtime smoke test on real clients, COMPAT-04 Mod Menu polish,
+COMPAT-06 Quilt/NeoForge evaluation, ARCH-04 to ARCH-06, ARCH-09, TEST-08 automated
+Xvfb harness, TEST-10 coverage report, CI-10 dependency verification metadata.
+
+No in-game runtime test was done for 1.0.2. See `docs/TESTING.md` for the manual
+checklist to run before or after release.

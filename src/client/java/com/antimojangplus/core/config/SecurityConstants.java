@@ -61,14 +61,14 @@ public final class SecurityConstants {
 
         private Channels() {}
     }
-    
+
     public static final class Timeouts {
         public static final long DEFAULT_TOAST_COOLDOWN_MS = 3000L;
         public static final long EXPLOIT_TOAST_COOLDOWN_MS = 5000L;
 
         private Timeouts() {}
     }
-    
+
     public static final class Detection {
         public static final long DETECTION_WINDOW_MS = 5000L;
         public static final long RAPID_WINDOW_MS = 1000L;
@@ -81,20 +81,20 @@ public final class SecurityConstants {
 
         private Detection() {}
     }
-    
+
     public static final class Display {
         public static final int MAX_PORTS_TO_SHOW = 5;
-        
+
         private Display() {}
     }
-    
+
     /** Collection size limits to prevent unbounded growth */
     public static final class Limits {
         public static final int MAX_RECENT_REQUESTS = 100;
         public static final int MAX_UNIQUE_HASHES = 50;
         public static final int MAX_TOAST_COOLDOWNS = 50;
         public static final int MAX_PENDING_PORT_SCANS = 100;
-        
+
         private Limits() {}
     }
 }

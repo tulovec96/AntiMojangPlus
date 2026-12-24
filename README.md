@@ -58,8 +58,9 @@ Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar
 | | |
 |---|---|
 | 🛡 **Exploit prevention**<br/>Translation & keybind protection · local URL blocking · pack cache isolation · shader strip · server-pack strip (MANUAL / ASK / ALWAYS_ON) · Meteor Client fix | 🎭 **Anti-fingerprinting**<br/>Vanilla brand spoof · channel filtering · known-pack filtering · whitelist (`OFF` / `AUTO` / `CUSTOM`) with dependency closure |
-| 🌐 **Network protection**<br/>Identifier validation · configurable inbound packet rate limit · repeated-violation tracking | 🔐 **Privacy & accounts**<br/>Chat signing (`SIGN` / `OFF`) · telemetry blocking · local name-ban bypass · account manager with tokens, refresh, import/export |
-| 🚫 **Server access**<br/>Offline allowlist for the blocked-server check · built-in anarchist domains · custom domains | 🧠 **Security core**<br/>Central `SecurityManager` · default-deny `PermissionService` · redacting `SecurityLogger` · bounded rate limiter and abuse tracker |
+| 🌐 **Network protection**<br/>Identifier validation · per-type and per-channel rate limits with burst size · adaptive logging · packet size cap · local rules file · host/channel rule tester | 🔐 **Privacy & accounts**<br/>Chat signing (`SIGN` / `OFF`) · telemetry blocking · local name-ban bypass · account manager with tokens, refresh, import/export · session health · copy JSON clears clipboard after 30 s |
+| 🚫 **Server access**<br/>Offline allowlist for the blocked-server check · built-in anarchist domains · custom domain editor · per-server profiles with host matching and channel lists | 🧠 **Security core**<br/>Central `SecurityManager` · default-deny `PermissionService` · redacting `SecurityLogger` · startup self-test · safe mode · panic pause (`/amp panic`) · dashboard, log viewer and redacted diagnostics |
+| 🛠 **Settings and config**<br/>Tabs: Protection, Whitelist, Misc, Accounts, Network, Servers, Dashboard, Tools · presets with diff preview · risk warnings with one-click fixes · backups and restore · export/import/reload · setup wizard | 🧪 **Quality**<br/>Pure policy core with 484 standalone checks · config schema v2 with migrations · jar validation · 13-target CI matrix · `SHA256SUMS.txt` on every release |
 
 ---
 
@@ -85,7 +86,7 @@ Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar
 .minecraft/
 └── mods/
     ├── fabric-api-<version>.jar
-    └── antimojangplus-fabric-<mc-range>+v1.0.1.jar
+    └── antimojangplus-fabric-<mc-range>+v1.0.2.jar
 ```
 
 > [!WARNING]
@@ -94,21 +95,21 @@ Merges ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod into one jar
 
 ### Supported versions
 
-| Minecraft | Jar |
-|---|---|
-| 1.20 – 1.20.1 | `antimojangplus-fabric-1.20-1.20.1+v1.0.1.jar` |
-| 1.20.2 | `antimojangplus-fabric-1.20.2+v1.0.1.jar` |
-| 1.20.3 – 1.20.4 | `antimojangplus-fabric-1.20.3-1.20.4+v1.0.1.jar` |
-| 1.20.5 – 1.20.6 | `antimojangplus-fabric-1.20.5-1.20.6+v1.0.1.jar` |
-| 1.21 – 1.21.1 | `antimojangplus-fabric-1.21-1.21.1+v1.0.1.jar` |
-| 1.21.2 – 1.21.5 | `antimojangplus-fabric-1.21.2-1.21.5+v1.0.1.jar` |
-| 1.21.6 – 1.21.8 | `antimojangplus-fabric-1.21.6-1.21.8+v1.0.1.jar` |
-| 1.21.9 – 1.21.10 | `antimojangplus-fabric-1.21.9-1.21.10+v1.0.1.jar` |
-| 1.21.11 | `antimojangplus-fabric-1.21.11+v1.0.1.jar` |
-| 26.1 – 26.1.2 | `antimojangplus-fabric-26.1-26.1.2+v1.0.1.jar` |
-| 26.2 | `antimojangplus-fabric-26.2+v1.0.1.jar` |
-| 26.3 | `antimojangplus-fabric-26.3+v1.0.1.jar` |
-| 26.4 | `antimojangplus-fabric-26.4+v1.0.1.jar` |
+| Minecraft | Java | Version range | Jar name |
+|---|---|---|---|
+| 1.20.1 | 21 | `>=1.20 <=1.20.1` | `antimojangplus-fabric-1.20-1.20.1+v1.0.2.jar` |
+| 1.20.2 | 21 | `>=1.20.2 <=1.20.2` | `antimojangplus-fabric-1.20.2+v1.0.2.jar` |
+| 1.20.4 | 21 | `>=1.20.3 <=1.20.4` | `antimojangplus-fabric-1.20.3-1.20.4+v1.0.2.jar` |
+| 1.20.6 | 21 | `>=1.20.5 <=1.20.6` | `antimojangplus-fabric-1.20.5-1.20.6+v1.0.2.jar` |
+| 1.21.1 | 21 | `>=1.21 <=1.21.1` | `antimojangplus-fabric-1.21-1.21.1+v1.0.2.jar` |
+| 1.21.4 | 21 | `>=1.21.2 <=1.21.5` | `antimojangplus-fabric-1.21.2-1.21.5+v1.0.2.jar` |
+| 1.21.6 | 21 | `>=1.21.6 <=1.21.8` | `antimojangplus-fabric-1.21.6-1.21.8+v1.0.2.jar` |
+| 1.21.9 | 21 | `>=1.21.9 <=1.21.10` | `antimojangplus-fabric-1.21.9-1.21.10+v1.0.2.jar` |
+| 1.21.11 | 21 | `>=1.21.11 <26.1` | `antimojangplus-fabric-1.21.11+v1.0.2.jar` |
+| 26.1.2 | 25 | `>=26.1 <26.2` | `antimojangplus-fabric-26.1-26.1.2+v1.0.2.jar` |
+| 26.2 | 25 | `>=26.2 <26.3` | `antimojangplus-fabric-26.2+v1.0.2.jar` |
+| 26.3 | 25 | `>=26.3 <26.4` | `antimojangplus-fabric-26.3+v1.0.2.jar` |
+| 26.4 | 25 | `>=26.4 <26.5` | `antimojangplus-fabric-26.4+v1.0.2.jar` |
 
 All targets compile in CI. In-game testing was not done on every version.
 
@@ -132,15 +133,31 @@ multiplayer server list, or use Mod Menu.
 | `allowAllBlockedServers` | `true` | Allow any server on Mojang's blocked list (`false` = only the allowlist) |
 | `packetRateLimitEnabled` | `true` | Enable the inbound packet rate limit |
 | `maxPacketsPerSecond` | `10000` | Per-packet-type limit (100 – 1,000,000) |
+| `packetBurstSize` | `10000` | Short burst allowed before the limit applies |
+| `channelRateLimitEnabled` | `true` | Separate limit for each custom channel |
+| `maxPacketsPerChannel` | `2000` | Per-channel packets per second |
+| `adaptiveRateLimitEnabled` | `true` | Raise logging for one flooding type; resets after 60 s quiet |
+| `maxPacketBytes` | `2097152` | Drop inbound packets larger than this |
 | `abuseBlockingEnabled` | `true` | `true` blocks repeats, `false` only logs |
+| `stripServerPackFonts` | `false` | Strip server pack fonts for non-whitelisted mods (may break visuals) |
+| `profilesEnabled` | `true` | Apply per-server profiles while connected |
+| `rulesEnabled` | `false` | Load `config/antimojangplus-rules.json` (local data only) |
+| `reduceMotion` | `false` | Reduce UI animations |
+| `configBackupsEnabled` | `true` | Keep the last 3 config backups (`.bak.1`–`.bak.3`) |
 | `customDomains` | `[]` | Extra domains or `*.domain` wildcards |
 | `whitelistMode` | `AUTO` | `OFF` (block all), `AUTO`, or `CUSTOM` |
+
+New in 1.0.2: `schemaVersion` is `2`. Old v1 files migrate automatically and are
+saved in the new format. Every option above is editable in the settings screen.
+Per-server profiles live in the same file under `profiles`. A sample local rules file
+is at [`config/security_config/antimojangplus-rules.example.json`](config/security_config/antimojangplus-rules.example.json).
 
 <details>
 <summary><b>Default config file</b></summary>
 
 ```json
 {
+  "schemaVersion": 2,
   "settings": {
     "spoofAsVanilla": false,
     "isolatePackCache": true,
@@ -161,11 +178,27 @@ multiplayer server list, or use Mod Menu.
     "allowAllBlockedServers": true,
     "packetRateLimitEnabled": true,
     "maxPacketsPerSecond": 10000,
+    "packetBurstSize": 10000,
+    "channelRateLimitEnabled": true,
+    "maxPacketsPerChannel": 2000,
+    "adaptiveRateLimitEnabled": true,
+    "maxPacketBytes": 2097152,
     "abuseBlockingEnabled": true,
+    "stripServerPackFonts": false,
+    "profilesEnabled": true,
+    "rulesEnabled": false,
+    "onboardingDone": false,
+    "tokenWarningShown": false,
+    "reduceMotion": false,
+    "configBackupsEnabled": true,
     "customDomains": [],
+    "buttonX": -1,
+    "buttonY": -1,
+    "alertHintShown": false,
     "whitelistMode": "AUTO",
     "whitelistedMods": []
-  }
+  },
+  "profiles": {}
 }
 ```
 
@@ -301,11 +334,12 @@ AntiMojangPlus/
 │   │   └── mixin/             vanilla/Fabric hooks
 │   ├── main/resources/        fabric.mod.json, icon, lang
 │   └── client/resources/      mixin config, Meteor fix service
-├── config/security_config/    default config
-├── docs/                      audit report, architecture, Modrinth text
-├── tests/                     standalone security-core tests
+├── config/security_config/    default config, local rules example
+├── docs/                      architecture, testing, translations, keychain decision
+├── scripts/                   version table generator
+├── tests/                     standalone tests, style check, jar validator
 ├── versions/                  Stonecutter multi-version targets
-└── .github/workflows/         build + release pipeline
+└── .github/workflows/         CI + 13-target release pipeline
 ```
 
 Also see [docs/MODRINTH.md](docs/MODRINTH.md) for the Modrinth page text.
@@ -342,6 +376,32 @@ you join.
 In <code>config/antimojangplus-accounts.json</code> as plain text, like the vanilla
 launcher. On Linux/macOS the mod sets owner-only file permissions. On Windows, protect
 the file with your user folder permissions.
+</details>
+
+<details>
+<summary><b>How do I pause all protections in an emergency?</b></summary>
+<br/>
+Open Settings → Dashboard and press <code>Panic Pause</code>, or run <code>/amp panic</code>
+in chat. Protections pause for this session only and the config file is not changed.
+Run the command again or toggle the button to resume. <code>/amp status</code> shows
+active modules and counters.
+</details>
+
+<details>
+<summary><b>Where do I report a bug or see test steps?</b></summary>
+<br/>
+Use Tools → <code>Copy Diagnostics Report</code> (redacted: no tokens, hosts, IPs or
+URLs) and attach it to an issue. Manual runtime checks are listed in
+<a href="docs/TESTING.md">docs/TESTING.md</a>; security reports go through
+<a href="SECURITY.md">SECURITY.md</a>.
+</details>
+
+<details>
+<summary><b>Why does the new UI text show in English in my language?</b></summary>
+<br/>
+Version 1.0.2 adds about 140 new text keys. All language files have the full key set,
+but new keys use the English text until reviewed. See
+<a href="docs/TRANSLATIONS.md">docs/TRANSLATIONS.md</a>.
 </details>
 
 <details>

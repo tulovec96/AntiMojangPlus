@@ -30,10 +30,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = KeyBindingRegistryImpl.class, remap = false)
 //?}
 public class KeyBindingRegistryImplMixin {
-    
+
     @Unique
     private static boolean antimojangplus$loggedOnce = false;
-    
+
     /**
      * Track mod keybind registration with mod ID.
      */
@@ -63,13 +63,13 @@ public class KeyBindingRegistryImplMixin {
     @Unique
     private static void antimojangplus$recordKeybind(KeyMapping keyBinding) {
         if (keyBinding == null) return;
-        
+
         // Determine which mod is registering this keybind via stack trace
         String modId = ModIdResolver.getModIdFromStacktrace();
-        
+
         if (modId != null) {
             ModRegistry.recordKeybind(modId, keyBinding.getName());
-            
+
             if (!antimojangplus$loggedOnce) {
                 antimojangplus$loggedOnce = true;
                 AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Mod keybind tracking active");

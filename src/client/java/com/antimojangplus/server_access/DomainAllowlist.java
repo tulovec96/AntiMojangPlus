@@ -43,16 +43,21 @@ public final class DomainAllowlist {
     }
 
     public static boolean contains(String input) {
+        return firstMatch(input) != null;
+    }
+
+    /** Return the first matching allowlist pattern (built-in first), or null when none matches. */
+    public static String firstMatch(String input) {
         String host = InputValidator.canonicalHost(input, false);
-        if (host == null) return false;
+        if (host == null) return null;
         for (String entry : BUILT_IN) {
-            if (matchesNormalized(host, entry)) return true;
+            if (matchesNormalized(host, entry)) return entry;
         }
         Set<String> snapshot = customDomains;
         for (String entry : snapshot) {
-            if (matchesNormalized(host, entry)) return true;
+            if (matchesNormalized(host, entry)) return entry;
         }
-        return false;
+        return null;
     }
 
     public static boolean matches(String input, String pattern) {

@@ -32,11 +32,21 @@ public final class InputValidator {
 
     /** Validate a full "namespace:path" identifier. */
     public static boolean isValidIdentifier(String identifier) {
-        if (identifier == null) return false;
+        if (identifier == null || identifier.length() > MAX_IDENTIFIER_NAMESPACE + MAX_IDENTIFIER_PATH + 1) return false;
         int colon = identifier.indexOf(':');
         if (colon <= 0 || colon == identifier.length() - 1) return false;
         if (identifier.indexOf(':', colon + 1) >= 0) return false;
         return isValidIdentifier(identifier.substring(0, colon), identifier.substring(colon + 1));
+    }
+
+    /** Alias used by channel-rate and local-rules checks (NET-06). */
+    public static boolean isValidChannelId(String identifier) {
+        return isValidIdentifier(identifier);
+    }
+
+    /** True when the string has no ASCII control characters and is within the limit. */
+    public static boolean hasNoControlChars(String value, int maxLength) {
+        return isSafeDisplayString(value, maxLength);
     }
 
     /**
@@ -59,6 +69,7 @@ public final class InputValidator {
             if (close < 0 || !isValidPortSuffix(host.substring(close + 1))) return null;
             host = host.substring(1, close);
             if (host.indexOf(':') < 0) return null;
+            if (com.antimojangplus.core.policy.IpAddressPolicy.parseV6(host) == null) return null;
             return wildcard ? null : host.toLowerCase(Locale.ROOT);
         }
         int firstColon = host.indexOf(':');
@@ -70,6 +81,10 @@ public final class InputValidator {
             return null; // multiple colons outside brackets is invalid
         }
 
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            if (c <= 0x20 || c == 0x7f) return null;
+        }
         while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
         if (host.isEmpty() || host.length() > MAX_HOSTNAME_LENGTH) return null;
 

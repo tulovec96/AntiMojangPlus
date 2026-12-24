@@ -27,7 +27,7 @@ import java.util.UUID;
  * Handles token validation and account switching with proper chat signature support.
  */
 public class SessionAccount implements Account {
-    
+
     /**
      * Result of a validation attempt.
      */
@@ -37,7 +37,7 @@ public class SessionAccount implements Account {
         RATE_LIMITED,// Rate limited by API (429)
         ERROR        // Network/other error
     }
-    
+
     private String accessToken;
     private String refreshToken; // Optional - for automatic token renewal
     private String username;
@@ -58,7 +58,7 @@ public class SessionAccount implements Account {
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(SecurityConstants.Retry.HTTP_TIMEOUT_SECONDS))
             .build();
-    
+
     public SessionAccount(String accessToken) {
         this.accessToken = accessToken;
         this.refreshToken = null;
@@ -66,7 +66,7 @@ public class SessionAccount implements Account {
         this.uuid = "";
         this.lastValidated = 0;
     }
-    
+
     public SessionAccount(String accessToken, String refreshToken) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
@@ -74,7 +74,7 @@ public class SessionAccount implements Account {
         this.uuid = "";
         this.lastValidated = 0;
     }
-    
+
     public SessionAccount(String accessToken, String username, String uuid) {
         this.accessToken = accessToken;
         this.refreshToken = null;
@@ -82,7 +82,7 @@ public class SessionAccount implements Account {
         this.uuid = uuid;
         this.lastValidated = System.currentTimeMillis();
     }
-    
+
     /**
      * Validates the access token by fetching the profile from Minecraft Services API.
      * Updates username and uuid if successful.
@@ -91,7 +91,7 @@ public class SessionAccount implements Account {
     public boolean fetchInfo() {
         return fetchInfoWithResult() == ValidationResult.VALID;
     }
-    
+
     /**
      * Validates with automatic retry for transient errors (rate limiting, connection issues).
      * Uses exponential backoff with jitter and respects Retry-After headers.
@@ -100,21 +100,21 @@ public class SessionAccount implements Account {
     public ValidationResult fetchInfoWithRetry() {
         ValidationResult result = null;
         long retryAfterMs = 0; // Stores Retry-After header value if provided
-        
+
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             var validationResult = fetchInfoWithResultAndRetryAfter();
             result = validationResult.result;
             retryAfterMs = validationResult.retryAfterMs;
-            
+
             // Success or definitive failure - no retry needed
             if (result == ValidationResult.VALID || result == ValidationResult.INVALID) {
                 return result;
             }
-            
+
             // Transient error (rate limit or network) - retry with delay
             if (attempt < MAX_RETRIES) {
                 long delayMs = calculateRetryDelay(attempt, result, retryAfterMs);
-                AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Validation attempt {} failed ({}), retrying in {}ms...", 
+                AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Validation attempt {} failed ({}), retrying in {}ms...",
                         attempt, result, delayMs);
                 try {
                     Thread.sleep(delayMs);
@@ -126,7 +126,7 @@ public class SessionAccount implements Account {
         }
         return result != null ? result : ValidationResult.ERROR;
     }
-    
+
     /**
      * Calculates retry delay using exponential backoff with jitter.
      * Respects Retry-After header if provided, otherwise uses exponential backoff.
@@ -137,31 +137,31 @@ public class SessionAccount implements Account {
             long jitter = (long)(Math.random() * 1000); // 0-1 second jitter
             return retryAfterMs + jitter;
         }
-        
+
         // Exponential backoff: base * 2^(attempt-1) with jitter
-        long baseDelay = (result == ValidationResult.RATE_LIMITED) 
-                ? RATE_LIMIT_BASE_DELAY_MS 
+        long baseDelay = (result == ValidationResult.RATE_LIMITED)
+                ? RATE_LIMIT_BASE_DELAY_MS
                 : BASE_RETRY_DELAY_MS;
-        
+
         long exponentialDelay = baseDelay * (1L << (attempt - 1)); // 2^(attempt-1)
         long jitter = (long)(Math.random() * baseDelay); // Random jitter up to base delay
-        
+
         return exponentialDelay + jitter;
     }
-    
+
     /**
      * Result wrapper that includes both validation result and Retry-After header value.
      */
     private static class ValidationResultWithRetry {
         final ValidationResult result;
         final long retryAfterMs;
-        
+
         ValidationResultWithRetry(ValidationResult result, long retryAfterMs) {
             this.result = result;
             this.retryAfterMs = retryAfterMs;
         }
     }
-    
+
     /**
      * Validates the access token with detailed result.
      * @return ValidationResult indicating success, invalid token, rate limit, or error
@@ -169,7 +169,7 @@ public class SessionAccount implements Account {
     public ValidationResult fetchInfoWithResult() {
         return fetchInfoWithResultAndRetryAfter().result;
     }
-    
+
     /**
      * Validates the access token with detailed result and Retry-After header extraction.
      * @return ValidationResultWithRetry containing result and retry delay
@@ -178,7 +178,7 @@ public class SessionAccount implements Account {
         if (accessToken == null || accessToken.isBlank()) {
             return new ValidationResultWithRetry(ValidationResult.INVALID, 0);
         }
-        
+
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(SecurityConstants.AuthUrls.PROFILE_URL))
@@ -186,49 +186,49 @@ public class SessionAccount implements Account {
                     .timeout(Duration.ofSeconds(SecurityConstants.Retry.HTTP_TIMEOUT_SECONDS))
                     .GET()
                     .build();
-            
+
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            
+
             int statusCode = response.statusCode();
             long retryAfterMs = extractRetryAfter(response);
-            
+
             if (statusCode == 429) {
-                AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Rate limited while validating token for {} (Retry-After: {}ms)", 
+                AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Rate limited while validating token for {} (Retry-After: {}ms)",
                         username.isEmpty() ? "unknown" : username, retryAfterMs);
                 return new ValidationResultWithRetry(ValidationResult.RATE_LIMITED, retryAfterMs);
             }
-            
+
             if (statusCode == 401 || statusCode == 403) {
-                AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Token invalid/expired for {}: HTTP {}", 
+                AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Token invalid/expired for {}: HTTP {}",
                         username.isEmpty() ? "unknown" : username, statusCode);
                 return new ValidationResultWithRetry(ValidationResult.INVALID, 0);
             }
-            
+
             if (statusCode != 200) {
                 AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Failed to validate token: HTTP {}", statusCode);
                 return new ValidationResultWithRetry(ValidationResult.ERROR, retryAfterMs);
             }
-            
+
             JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-            
+
             if (!json.has("id") || !json.has("name")) {
                 AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Invalid profile response: missing id or name");
                 return new ValidationResultWithRetry(ValidationResult.ERROR, 0);
             }
-            
+
             this.uuid = formatUuid(json.get("id").getAsString());
             this.username = json.get("name").getAsString();
             this.lastValidated = System.currentTimeMillis();
-            
+
             AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Validated account: {} ({})", username, uuid);
             return new ValidationResultWithRetry(ValidationResult.VALID, 0);
-            
+
         } catch (Exception e) {
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Failed to validate token: {}", e.getMessage());
             return new ValidationResultWithRetry(ValidationResult.ERROR, 0);
         }
     }
-    
+
     /**
      * Extracts Retry-After header value from HTTP response.
      * Returns delay in milliseconds, or 0 if header not present/invalid.
@@ -239,7 +239,7 @@ public class SessionAccount implements Account {
             if (retryAfter == null || retryAfter.isEmpty()) {
                 return 0;
             }
-            
+
             // Try parsing as seconds (most common format)
             try {
                 long seconds = Long.parseLong(retryAfter);
@@ -253,11 +253,11 @@ public class SessionAccount implements Account {
             return 0;
         }
     }
-    
+
     private static final int MAX_RETRIES = SecurityConstants.Retry.MAX_RETRIES;
     private static final long BASE_RETRY_DELAY_MS = SecurityConstants.Retry.BASE_RETRY_DELAY_MS;
     private static final long RATE_LIMIT_BASE_DELAY_MS = SecurityConstants.Retry.RATE_LIMIT_BASE_DELAY_MS;
-    
+
     /**
      * Logs into this account by switching the Minecraft session and reinitializing services.
      * This properly handles chat signatures by regenerating profile keys.
@@ -272,7 +272,7 @@ public class SessionAccount implements Account {
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Cannot login: missing token");
             return false;
         }
-        
+
         // Validate token with retries for transient errors
         ValidationResult validationResult = fetchInfoWithRetry();
         if (validationResult != ValidationResult.VALID) {
@@ -284,7 +284,7 @@ public class SessionAccount implements Account {
                     validationResult = fetchInfoWithResult();
                 }
             }
-            
+
             // If still not valid, fail
             if (validationResult != ValidationResult.VALID) {
                 this.valid = (validationResult != ValidationResult.INVALID);
@@ -300,17 +300,17 @@ public class SessionAccount implements Account {
         }
         this.valid = true;
         this.lastError = null; // Clear error on success
-        
+
         if (uuid == null || uuid.isBlank()) {
             this.lastError = "Missing UUID after validation";
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Cannot login: missing UUID after validation");
             return false;
         }
-        
+
         try {
             Minecraft mc = Minecraft.getInstance();
             MinecraftAccessor accessor = (MinecraftAccessor) mc;
-            
+
             // Create new User (session)
             // User.Type.MSA was removed in 1.21.9
             //? if >=1.21.9 {
@@ -340,43 +340,43 @@ public class SessionAccount implements Account {
                     User.Type.MSA
             );
             *///?}
-            
+
             // Set the new user/session
             accessor.antimojangplus$setUser(newUser);
-            
+
             // Reinitialize authentication services
             //? if >=26.4 {
-            /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService = 
+            /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService =
                     com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(
                             mc.getProxy(), false, net.minecraft.SharedConstants.getCurrentVersion().id());
             UserApiService userApiService = discoveryService.createUserApiService(accessToken);
             accessor.antimojangplus$setUserApiService(userApiService);
-            
+
             ProfileKeyPairManager profileKeyPairManager = ProfileKeyPairManager.create(
-                    userApiService, 
-                    newUser, 
+                    userApiService,
+                    newUser,
                     mc.gameDirectory.toPath()
             );
             accessor.antimojangplus$setProfileKeyPairManager(profileKeyPairManager);
-            
+
             com.mojang.authlib.services.FriendsService friendsService = discoveryService.createFriendsService(accessToken);
             net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler updateHandler =
                     new net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler(friendsService, mc);
             PlayerSocialManager socialManager = new PlayerSocialManager(mc, userApiService, friendsService, updateHandler);
             accessor.antimojangplus$setPlayerSocialManager(socialManager);*/
             //?} elif >=26.3 {
-            /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService = 
+            /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService =
                     com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(mc.getProxy(), false);
             UserApiService userApiService = discoveryService.createUserApiService(accessToken);
             accessor.antimojangplus$setUserApiService(userApiService);
-            
+
             ProfileKeyPairManager profileKeyPairManager = ProfileKeyPairManager.create(
-                    userApiService, 
-                    newUser, 
+                    userApiService,
+                    newUser,
                     mc.gameDirectory.toPath()
             );
             accessor.antimojangplus$setProfileKeyPairManager(profileKeyPairManager);
-            
+
             com.mojang.authlib.services.FriendsService friendsService = discoveryService.createFriendsService(accessToken);
             net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler updateHandler =
                     new net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler(friendsService, mc);
@@ -387,14 +387,14 @@ public class SessionAccount implements Account {
             /*YggdrasilAuthenticationService authService = new YggdrasilAuthenticationService(mc.getProxy());
             UserApiService userApiService = authService.createUserApiService(accessToken);
             accessor.antimojangplus$setUserApiService(userApiService);
-            
+
             ProfileKeyPairManager profileKeyPairManager = ProfileKeyPairManager.create(
-                    userApiService, 
-                    newUser, 
+                    userApiService,
+                    newUser,
                     mc.gameDirectory.toPath()
             );
             accessor.antimojangplus$setProfileKeyPairManager(profileKeyPairManager);
-            
+
             com.mojang.authlib.yggdrasil.FriendsService friendsService = authService.createFriendsService(accessToken);
             net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler updateHandler =
                     new net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler(friendsService, mc);
@@ -405,28 +405,28 @@ public class SessionAccount implements Account {
             YggdrasilAuthenticationService authService = new YggdrasilAuthenticationService(mc.getProxy());
             UserApiService userApiService = authService.createUserApiService(accessToken);
             accessor.antimojangplus$setUserApiService(userApiService);
-            
+
             ProfileKeyPairManager profileKeyPairManager = ProfileKeyPairManager.create(
-                    userApiService, 
-                    newUser, 
+                    userApiService,
+                    newUser,
                     mc.gameDirectory.toPath()
             );
             accessor.antimojangplus$setProfileKeyPairManager(profileKeyPairManager);
-            
+
             PlayerSocialManager socialManager = new PlayerSocialManager(mc, userApiService);
             accessor.antimojangplus$setPlayerSocialManager(socialManager);
             //?}
-            
+
             AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Successfully logged in as: {}", username);
             return true;
-            
+
         } catch (Exception e) {
             this.lastError = "Login error: " + e.getMessage();
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Failed to login: {}", e.getMessage(), e);
             return false;
         }
     }
-    
+
     /**
      * Formats a UUID string from undashed to dashed format.
      */
@@ -441,7 +441,7 @@ public class SessionAccount implements Account {
                 undashed.substring(16, 20),
                 undashed.substring(20, 32));
     }
-    
+
     // Getters
     @Override public String getUsername() { return username; }
     @Override public String getUuid() { return uuid; }
@@ -459,7 +459,7 @@ public class SessionAccount implements Account {
     public boolean isCracked() {
         return false;
     }
-    
+
     /**
      * Attempts to refresh the access token using the stored refresh token.
      * This goes through the full Microsoft OAuth -> Xbox -> Minecraft auth chain.
@@ -471,22 +471,22 @@ public class SessionAccount implements Account {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] No refresh token available for {}", username);
             return false;
         }
-        
+
         long lastRetryAfterMs = 0;
         boolean wasRateLimited = false;
-        
+
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
                 AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Attempting to refresh token for {} (attempt {})", username, attempt);
-                
+
                 // Step 1: Refresh Microsoft token
                 var msResult = refreshMicrosoftTokenWithRetry();
                 if (msResult.token == null) {
                     lastRetryAfterMs = msResult.retryAfterMs;
                     wasRateLimited = msResult.wasRateLimited;
                     if (attempt < MAX_RETRIES) {
-                        long delay = calculateRetryDelay(attempt, 
-                                wasRateLimited ? ValidationResult.RATE_LIMITED : ValidationResult.ERROR, 
+                        long delay = calculateRetryDelay(attempt,
+                                wasRateLimited ? ValidationResult.RATE_LIMITED : ValidationResult.ERROR,
                                 lastRetryAfterMs);
                         AntiMojangPlus.LOGGER.info("[AntiMojangPlus] MS token refresh failed, retrying in {}ms...", delay);
                         Thread.sleep(delay);
@@ -495,7 +495,7 @@ public class SessionAccount implements Account {
                     this.lastError = "Failed to refresh Microsoft token";
                     return false;
                 }
-                
+
                 // Step 2: Authenticate with Xbox Live
                 var xblResult = authenticateXboxLiveWithRetry(msResult.token);
                 if (xblResult.token == null) {
@@ -512,7 +512,7 @@ public class SessionAccount implements Account {
                     this.lastError = "Failed Xbox Live auth";
                     return false;
                 }
-                
+
                 // Step 3: Get XSTS token
                 var xstsResult = authenticateXSTSWithRetry(xblResult.token);
                 if (xstsResult.result == null) {
@@ -531,7 +531,7 @@ public class SessionAccount implements Account {
                 }
                 String xstsToken = xstsResult.result[0];
                 String userHash = xstsResult.result[1];
-                
+
                 // Step 4: Get Minecraft token
                 var mcResult = authenticateMinecraftWithRetry(xstsToken, userHash);
                 if (mcResult.token == null) {
@@ -548,16 +548,16 @@ public class SessionAccount implements Account {
                     this.lastError = "Failed Minecraft auth";
                     return false;
                 }
-                
+
                 // Success! Update the access token
                 this.accessToken = mcResult.token;
                 this.lastValidated = System.currentTimeMillis();
                 this.valid = true;
                 this.lastError = null;
-                
+
                 AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Successfully refreshed token for {}", username);
                 return true;
-                
+
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 this.lastError = "Refresh interrupted";
@@ -565,7 +565,7 @@ public class SessionAccount implements Account {
             } catch (Exception e) {
                 if (attempt < MAX_RETRIES) {
                     long delay = calculateRetryDelay(attempt, ValidationResult.ERROR, 0);
-                    AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Refresh attempt {} failed: {}, retrying in {}ms...", 
+                    AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Refresh attempt {} failed: {}, retrying in {}ms...",
                             attempt, e.getMessage(), delay);
                     try {
                         Thread.sleep(delay);
@@ -581,7 +581,7 @@ public class SessionAccount implements Account {
         }
         return false;
     }
-    
+
     /**
      * Result wrapper for token operations with retry information.
      */
@@ -589,30 +589,30 @@ public class SessionAccount implements Account {
         final String token;
         final long retryAfterMs;
         final boolean wasRateLimited;
-        
+
         TokenResult(String token, long retryAfterMs, boolean wasRateLimited) {
             this.token = token;
             this.retryAfterMs = retryAfterMs;
             this.wasRateLimited = wasRateLimited;
         }
     }
-    
+
     private static class XSTSResult {
         final String[] result;
         final long retryAfterMs;
         final boolean wasRateLimited;
-        
+
         XSTSResult(String[] result, long retryAfterMs, boolean wasRateLimited) {
             this.result = result;
             this.retryAfterMs = retryAfterMs;
             this.wasRateLimited = wasRateLimited;
         }
     }
-    
+
     private TokenResult refreshMicrosoftTokenWithRetry() {
         long maxRetryAfter = 0;
         boolean wasRateLimited = false;
-        
+
         // Try each known client ID since the refresh token is tied to the issuing client
         for (String clientId : AZURE_CLIENT_IDS) {
             var result = tryRefreshWithClientIdAndRetry(clientId);
@@ -630,19 +630,19 @@ public class SessionAccount implements Account {
         AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Token refresh failed with all known client IDs");
         return new TokenResult(null, maxRetryAfter, wasRateLimited);
     }
-    
+
     private TokenResult tryRefreshWithClientIdAndRetry(String clientId) {
         // Try different scope combinations
         String[] scopes = {
                 "XboxLive.signin%20XboxLive.offline_access",
-                "XboxLive.signin%20offline_access", 
+                "XboxLive.signin%20offline_access",
                 "service::user.auth.xboxlive.com::MBI_SSL",
                 "XboxLive.signin"
         };
-        
+
         long maxRetryAfter = 0;
         boolean wasRateLimited = false;
-        
+
         for (String scope : scopes) {
             TokenResult result = tryRefreshWithParamsAndRetry(clientId, scope);
             if (result.token != null) {
@@ -657,7 +657,7 @@ public class SessionAccount implements Account {
         }
         return new TokenResult(null, maxRetryAfter, wasRateLimited);
     }
-    
+
     private TokenResult tryRefreshWithParamsAndRetry(String clientId, String scope) {
         try {
             String body = "client_id=" + java.net.URLEncoder.encode(clientId, java.nio.charset.StandardCharsets.UTF_8) +
@@ -665,41 +665,41 @@ public class SessionAccount implements Account {
                     "&grant_type=refresh_token" +
                     "&redirect_uri=" + java.net.URLEncoder.encode("https://login.live.com/oauth20_desktop.srf", java.nio.charset.StandardCharsets.UTF_8) +
                     "&scope=" + scope;
-            
+
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(SecurityConstants.AuthUrls.MS_TOKEN_URL))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .timeout(Duration.ofSeconds(SecurityConstants.Retry.HTTP_TIMEOUT_SECONDS))
                     .build();
-            
+
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            
+
             long retryAfterMs = extractRetryAfter(response);
             boolean wasRateLimited = response.statusCode() == 429;
-            
+
             if (response.statusCode() != 200) {
-                AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Refresh with client {} scope {} failed: HTTP {}", 
+                AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Refresh with client {} scope {} failed: HTTP {}",
                         clientId, scope, response.statusCode());
                 return new TokenResult(null, retryAfterMs, wasRateLimited);
             }
-            
+
             JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-            
+
             // Update refresh token if a new one is provided
             if (json.has("refresh_token")) {
                 this.refreshToken = json.get("refresh_token").getAsString();
             }
-            
+
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Refresh succeeded with client {} scope {}", clientId, scope);
             return new TokenResult(json.get("access_token").getAsString(), 0, false);
-            
+
         } catch (Exception e) {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Refresh with client {} scope {} error: {}", clientId, scope, e.getMessage());
             return new TokenResult(null, 0, false);
         }
     }
-    
+
     private TokenResult authenticateXboxLiveWithRetry(String msToken) {
         // Try different RpsTicket formats
         String[] ticketFormats = {
@@ -707,10 +707,10 @@ public class SessionAccount implements Account {
                 "t=" + msToken,     // Alternative format
                 msToken             // Raw token
         };
-        
+
         long maxRetryAfter = 0;
         boolean wasRateLimited = false;
-        
+
         for (String rpsTicket : ticketFormats) {
             TokenResult result = tryXboxAuthWithTicketAndRetry(rpsTicket);
             if (result.token != null) {
@@ -725,19 +725,19 @@ public class SessionAccount implements Account {
         }
         return new TokenResult(null, maxRetryAfter, wasRateLimited);
     }
-    
+
     private TokenResult tryXboxAuthWithTicketAndRetry(String rpsTicket) {
         try {
             JsonObject body = new JsonObject();
             body.addProperty("RelyingParty", "http://auth.xboxlive.com");
             body.addProperty("TokenType", "JWT");
-            
+
             JsonObject properties = new JsonObject();
             properties.addProperty("AuthMethod", "RPS");
             properties.addProperty("SiteName", "user.auth.xboxlive.com");
             properties.addProperty("RpsTicket", rpsTicket);
             body.add("Properties", properties);
-            
+
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(SecurityConstants.AuthUrls.XBOX_AUTH_URL))
                     .header("Content-Type", "application/json")
@@ -745,41 +745,41 @@ public class SessionAccount implements Account {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                     .timeout(Duration.ofSeconds(SecurityConstants.Retry.AUTH_TIMEOUT_SECONDS))
                     .build();
-            
+
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            
+
             long retryAfterMs = extractRetryAfter(response);
             boolean wasRateLimited = response.statusCode() == 429;
-            
+
             if (response.statusCode() != 200) {
-                AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Xbox Live auth with ticket format failed: HTTP {} - {}", 
+                AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Xbox Live auth with ticket format failed: HTTP {} - {}",
                         response.statusCode(), response.body().substring(0, Math.min(200, response.body().length())));
                 return new TokenResult(null, retryAfterMs, wasRateLimited);
             }
-            
+
             JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Xbox Live auth succeeded");
             return new TokenResult(json.get("Token").getAsString(), 0, false);
-            
+
         } catch (Exception e) {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Xbox Live auth error: {}", e.getMessage());
             return new TokenResult(null, 0, false);
         }
     }
-    
+
     private XSTSResult authenticateXSTSWithRetry(String xblToken) {
         try {
             JsonObject body = new JsonObject();
             body.addProperty("RelyingParty", "rp://api.minecraftservices.com/");
             body.addProperty("TokenType", "JWT");
-            
+
             JsonObject properties = new JsonObject();
             properties.addProperty("SandboxId", "RETAIL");
             com.google.gson.JsonArray userTokens = new com.google.gson.JsonArray();
             userTokens.add(xblToken);
             properties.add("UserTokens", userTokens);
             body.add("Properties", properties);
-            
+
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(SecurityConstants.AuthUrls.XSTS_AUTH_URL))
                     .header("Content-Type", "application/json")
@@ -787,37 +787,37 @@ public class SessionAccount implements Account {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                     .timeout(Duration.ofSeconds(SecurityConstants.Retry.AUTH_TIMEOUT_SECONDS))
                     .build();
-            
+
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            
+
             long retryAfterMs = extractRetryAfter(response);
             boolean wasRateLimited = response.statusCode() == 429;
-            
+
             if (response.statusCode() != 200) {
                 AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] XSTS auth failed: HTTP {}", response.statusCode());
                 return new XSTSResult(null, retryAfterMs, wasRateLimited);
             }
-            
+
             JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
             String token = json.get("Token").getAsString();
             String userHash = json.getAsJsonObject("DisplayClaims")
                     .getAsJsonArray("xui")
                     .get(0).getAsJsonObject()
                     .get("uhs").getAsString();
-            
+
             return new XSTSResult(new String[]{token, userHash}, 0, false);
-            
+
         } catch (Exception e) {
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] XSTS auth error: {}", e.getMessage());
             return new XSTSResult(null, 0, false);
         }
     }
-    
+
     private TokenResult authenticateMinecraftWithRetry(String xstsToken, String userHash) {
         try {
             JsonObject body = new JsonObject();
             body.addProperty("identityToken", "XBL3.0 x=" + userHash + ";" + xstsToken);
-            
+
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(SecurityConstants.AuthUrls.MC_AUTH_URL))
                     .header("Content-Type", "application/json")
@@ -825,26 +825,26 @@ public class SessionAccount implements Account {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                     .timeout(Duration.ofSeconds(SecurityConstants.Retry.AUTH_TIMEOUT_SECONDS))
                     .build();
-            
+
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            
+
             long retryAfterMs = extractRetryAfter(response);
             boolean wasRateLimited = response.statusCode() == 429;
-            
+
             if (response.statusCode() != 200) {
                 AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Minecraft auth failed: HTTP {}", response.statusCode());
                 return new TokenResult(null, retryAfterMs, wasRateLimited);
             }
-            
+
             JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
             return new TokenResult(json.get("access_token").getAsString(), 0, false);
-            
+
         } catch (Exception e) {
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Minecraft auth error: {}", e.getMessage());
             return new TokenResult(null, 0, false);
         }
     }
-    
+
     /**
      * Revalidates the account by checking the token against Minecraft Services.
      * Updates the valid flag based on the result.
@@ -853,7 +853,7 @@ public class SessionAccount implements Account {
     public boolean revalidate() {
         return revalidateWithResult() == ValidationResult.VALID;
     }
-    
+
     /**
      * Revalidates the account with detailed result.
      * Only updates valid flag on definitive results (VALID/INVALID).
@@ -862,7 +862,7 @@ public class SessionAccount implements Account {
      */
     public ValidationResult revalidateWithResult() {
         ValidationResult result = fetchInfoWithResult();
-        
+
         // Only update validity on definitive results
         if (result == ValidationResult.VALID) {
             this.valid = true;
@@ -870,10 +870,10 @@ public class SessionAccount implements Account {
             this.valid = false;
         }
         // For RATE_LIMITED and ERROR, keep previous validity state
-        
+
         return result;
     }
-    
+
     // JSON serialization
     @Override
     public JsonObject toJson() {
@@ -889,12 +889,12 @@ public class SessionAccount implements Account {
         json.addProperty("valid", valid);
         return json;
     }
-    
+
     public static SessionAccount fromJson(JsonObject json) {
         String token = json.has("accessToken") ? json.get("accessToken").getAsString() : "";
         String username = json.has("username") ? json.get("username").getAsString() : "";
         String uuid = json.has("uuid") ? json.get("uuid").getAsString() : "";
-        
+
         SessionAccount account = new SessionAccount(token, username, uuid);
         if (json.has("refreshToken")) {
             account.refreshToken = json.get("refreshToken").getAsString();
@@ -907,14 +907,14 @@ public class SessionAccount implements Account {
         }
         return account;
     }
-    
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof SessionAccount other)) return false;
         return uuid != null && uuid.equals(other.uuid);
     }
-    
+
     @Override
     public int hashCode() {
         return uuid != null ? uuid.hashCode() : 0;

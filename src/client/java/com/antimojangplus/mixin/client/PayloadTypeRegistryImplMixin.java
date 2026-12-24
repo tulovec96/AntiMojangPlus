@@ -3,6 +3,7 @@ package com.antimojangplus.mixin.client;
 //? if >=1.20.5 {
 import com.antimojangplus.monitoring.PacketContext;
 import com.antimojangplus.exploit_prevention.ClientSpoofer;
+import com.antimojangplus.network.NetworkGuard;
 import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -63,6 +64,12 @@ public class PayloadTypeRegistryImplMixin {
         //?} else {
         if (self.getSide() != PacketFlow.CLIENTBOUND) return;
         //?}
+
+        // Per-channel rate limit, profile deny list and local rules (NET-01, NET-05, SEC-14).
+        if (!NetworkGuard.allowInboundChannel(id.toString())) {
+            cir.setReturnValue(null);
+            return;
+        }
 
         // Returning null falls back to vanilla's DiscardedPayload (silent ignore).
         if (ClientSpoofer.shouldDropInboundChannel(id)) {

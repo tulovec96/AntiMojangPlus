@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "rules": [
+    { "action": "deny", "target": "host", "pattern": "*.ads.example.com" },
+    { "action": "allow", "target": "host", "pattern": "play.example.com" },
+    { "action": "deny", "target": "channel", "pattern": "examplemod:probe*" },
+    { "action": "allow", "target": "channel", "pattern": "examplemod:allowed" }
+  ]
+}

@@ -33,7 +33,7 @@ import java.util.function.BiConsumer;
 /**
  * Mixin to track translation keys from language files.
  * Uses instanceof checks matching ExploitPreventer's approach for reliability.
- * 
+ *
  * Pack types and handling:
  * - VanillaPackResources: Vanilla Minecraft → Always whitelisted
  * - Server-pushed packs (packId via {@link #antimojangplus$isServerPackId}): Session whitelisted
@@ -42,10 +42,10 @@ import java.util.function.BiConsumer;
  */
 @Mixin(ClientLanguage.class)
 public class ClientLanguageMixin {
-    
+
     @Unique
     private static boolean antimojangplus$loggedOnce = false;
-    
+
     /**
      * Begin a translation-key rebuild before vanilla starts populating the new
      * ClientLanguage. The WrapOperation on appendFrom (require=1) calls our
@@ -83,7 +83,7 @@ public class ClientLanguageMixin {
                 ModRegistry.getTranslationKeyCount());
         }
     }
-    
+
     /**
      * Intercept language file loading to track keys by source.
      * Uses instanceof checks for reliable pack type detection.
@@ -92,15 +92,15 @@ public class ClientLanguageMixin {
         method = "appendFrom",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/locale/Language;loadFromJson(Ljava/io/InputStream;Ljava/util/function/BiConsumer;)V"))
     private static void antimojangplus$trackTranslationKeys(
-            InputStream stream, 
-            BiConsumer<String, String> output, 
+            InputStream stream,
+            BiConsumer<String, String> output,
             Operation<Void> original,
             @Local Resource resource) {
-        
+
         PackResources pack = resource.source();
         String packId = pack != null ? pack.packId() : null;
         String sourcePackId = resource.sourcePackId();
-        
+
         // Vanilla pack - always whitelist
         if ("vanilla".equals(packId) || "vanilla".equals(sourcePackId)
             //? if <26.3 {
@@ -113,7 +113,7 @@ public class ClientLanguageMixin {
             });
             return;
         }
-        
+
         // Try to detect Fabric mod pack FIRST via reflection (avoids hard dependency on internal classes)
         // Works with both old ModNioResourcePack and new ModResourcePack implementations
         // Must check this before PathPackResources since mod packs may extend it
@@ -126,11 +126,11 @@ public class ClientLanguageMixin {
                 modKeys.add(key);
                 output.accept(key, value);
             });
-            
+
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Tracked {} translation keys from mod '{}'", modKeys.size(), modId);
             return;
         }
-        
+
         // Apply ALL pack entries including overrides of vanilla keys (commit 0065b2e) —
         // a vanilla client resolves poisoned keys to the pack value, so we must too.
         String serverPackId = pack.packId();
@@ -147,7 +147,7 @@ public class ClientLanguageMixin {
             }
             return;
         }
-        
+
         // Path pack resources - try to extract mod ID from pack ID as fallback
         if (pack instanceof PathPackResources) {
             // Try to get mod ID from pack ID (format is usually "mod_id" or similar)
@@ -163,7 +163,7 @@ public class ClientLanguageMixin {
                         modKeys.add(key);
                         output.accept(key, value);
                     });
-                    AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Tracked {} translation keys from pack '{}' (mod: {})", 
+                    AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Tracked {} translation keys from pack '{}' (mod: {})",
                         modKeys.size(), packId, extractedModId);
                     return;
                 }
@@ -172,14 +172,14 @@ public class ClientLanguageMixin {
             original.call(stream, output);
             return;
         }
-        
+
         // Completely unknown pack type - passthrough but log warning
-        AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Unknown pack type: {} - passing through without tracking", 
+        AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Unknown pack type: {} - passing through without tracking",
             pack.getClass().getName());
         original.call(stream, output);
     }
-    
-    
+
+
     /**
      * Try to get mod ID from a pack using multiple detection methods.
      */

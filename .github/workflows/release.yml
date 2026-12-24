@@ -7,87 +7,287 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release tag to publish (example: v1.0.0). Empty uses gradle.properties mod_version."
+        description: "Release tag to publish (example: v1.0.2). Empty uses gradle.properties mod_version."
         required: false
         default: ""
+      draft:
+        description: "Create the GitHub release as a draft"
+        type: boolean
+        required: false
+        default: false
+      modrinth:
+        description: "Modrinth publish mode"
+        type: choice
+        required: false
+        default: dry-run
+        options:
+          - dry-run
+          - publish
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build all Fabric versions
+  check:
+    name: Tag, changelog, tests and style
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Java 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "25"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Resolve release tag
+      - name: Resolve and check version
         id: version
         shell: bash
         run: |
+          MOD_VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')"
           if [ "${{ github.event_name }}" = "push" ]; then
             TAG="${{ github.ref_name }}"
           elif [ -n "${{ inputs.version }}" ]; then
             TAG="${{ inputs.version }}"
           else
-            TAG="v$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')"
+            TAG="v$MOD_VERSION"
+          fi
+          VERSION="${TAG#v}"
+          if [ "$VERSION" != "$MOD_VERSION" ]; then
+            echo "Tag $TAG does not match mod_version $MOD_VERSION" >&2
+            exit 1
+          fi
+          if ! grep -qE "^## \[?$VERSION\]?([ -]|$)" CHANGELOG.md; then
+            echo "CHANGELOG.md has no entry for $VERSION" >&2
+            exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Release tag: $TAG"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Release $TAG (version $VERSION)"
 
       - name: Security tests
         run: bash tests/run-tests.sh
 
-      - name: Build all Minecraft versions
+      - name: Style check
+        run: python3 tests/style_check.py
+
+      - name: Version table check
+        run: python3 scripts/generate_version_table.py --check README.md
+
+      - name: Validate webhook and metadata files
+        run: python3 -c "import json,glob; [json.load(open(p,encoding='utf-8')) for p in glob.glob('src/main/resources/assets/antimojangplus/securitylang/*.json')]; print('lang json ok')"
+
+  build:
+    name: Build Fabric ${{ matrix.version }}
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "1.20.1"
+            java: "21"
+          - version: "1.20.2"
+            java: "21"
+          - version: "1.20.4"
+            java: "21"
+          - version: "1.20.6"
+            java: "21"
+          - version: "1.21.1"
+            java: "21"
+          - version: "1.21.4"
+            java: "21"
+          - version: "1.21.6"
+            java: "21"
+          - version: "1.21.9"
+            java: "21"
+          - version: "1.21.11"
+            java: "21"
+          - version: "26.1"
+            java: "25"
+          - version: "26.2"
+            java: "25"
+          - version: "26.3"
+            java: "25"
+          - version: "26.4"
+            java: "25"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Java ${{ matrix.java }}
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Build target ${{ matrix.version }}
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            echo "Build attempt $attempt"
-            if bash ./gradlew buildAll --no-daemon --stacktrace; then
+            echo "Build attempt $attempt for ${{ matrix.version }}"
+            if bash ./gradlew ":${{ matrix.version }}:build" --no-daemon --console=plain > "build.log" 2>&1; then
+              tail -n 20 build.log
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep 20
+            tail -n 60 build.log
+            # Retry only for network and download failures; compile errors fail fast.
+            if ! grep -Eqi "Could not (resolve|download|GET|HEAD)|Connection reset|Read timed out|SocketTimeout|UnknownHost|Failed to download|Temporary failure in name resolution|ConnectException" build.log; then
+              echo "Non-network build failure; not retrying" >&2
+              exit 1
             fi
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
           done
           echo "Build failed after 3 attempts" >&2
           exit 1
 
-      - name: Collect Fabric jars
+      - name: Check jar exists
         shell: bash
         run: |
-          mkdir -p dist
-          find versions -path "*/build/libs/antimojangplus-fabric-*+v*.jar" ! -name "*-sources.jar" -exec cp {} dist/ \;
+          ls versions/${{ matrix.version }}/build/libs/antimojangplus-fabric-*+v*.jar | grep -v sources
+
+      - name: Upload jar
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jar-${{ matrix.version }}
+          path: versions/${{ matrix.version }}/build/libs/antimojangplus-fabric-*+v*.jar
+          if-no-files-found: error
+
+  release:
+    name: Verify assets and publish release
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download all jars
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          pattern: jar-*
+          merge-multiple: true
+
+      - name: Remove sources jars and count jars
+        shell: bash
+        run: |
+          rm -f dist/*-sources.jar
+          COUNT="$(ls dist/antimojangplus-fabric-*+v*.jar 2>/dev/null | wc -l | tr -d ' ')"
+          echo "Collected $COUNT jars"
           ls -la dist
-          if [ -z "$(ls -A dist)" ]; then
-            echo "No jars found" >&2
+          if [ "$COUNT" != "13" ]; then
+            echo "Expected 13 jars, found $COUNT" >&2
             exit 1
           fi
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+      - name: Validate jars
+        run: python3 tests/validate_jars.py --dir dist --expected 13 --version "${{ needs.check.outputs.version }}"
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd dist
+          sha256sum *.jar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          VERSION="${{ needs.check.outputs.version }}"
+          awk -v ver="$VERSION" '
+            index($0, "## " ver) == 1 || index($0, "## [" ver "]") == 1 { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "Release notes for $VERSION are empty" >&2
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Modrinth dry run
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re, glob, os
+          version = "${{ needs.check.outputs.version }}"
+          versions = []
+          for line in open("settings.gradle.kts", encoding="utf-8"):
+              if "versions(" in line:
+                  versions = re.findall(r'"([^"]+)"', line)
+                  break
+          payload = {
+              "name": "AntiMojangPlus " + version + " (Fabric)",
+              "version_number": version,
+              "changelog": open("release-notes.md", encoding="utf-8").read(),
+              "dependencies": [],
+              "game_versions": versions,
+              "version_type": "release",
+              "loaders": ["fabric"],
+              "featured": False,
+              "project_id": "<MODRINTH_PROJECT_ID>",
+              "file_parts": [os.path.basename(p) for p in sorted(glob.glob("dist/*.jar"))],
+          }
+          open("modrinth-data.json", "w", encoding="utf-8").write(json.dumps(payload, indent=2))
+          print(json.dumps({k: (v if k != "changelog" else "<changelog>") for k, v in payload.items()}, indent=2))
+          PY
+
+      - name: Publish to Modrinth
+        if: github.event_name == 'push' || inputs.modrinth == 'publish'
+        shell: bash
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ] || [ -z "$MODRINTH_PROJECT_ID" ]; then
+            echo "Modrinth publish skipped: set MODRINTH_TOKEN secret and MODRINTH_PROJECT_ID repo variable."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json
+          p = json.load(open("modrinth-data.json", encoding="utf-8"))
+          p["project_id"] = "${{ vars.MODRINTH_PROJECT_ID }}"
+          json.dump(p, open("modrinth-data.json", "w", encoding="utf-8"), indent=2)
+          PY
+          ARGS=(-sS -X POST "https://api.modrinth.com/v2/version" -H "Authorization: Bearer $MODRINTH_TOKEN" -F "data=@modrinth-data.json")
+          for f in dist/*.jar; do
+            ARGS+=(-F "files=@$f")
+          done
+          RESPONSE="$(curl "${ARGS[@]}" -w '\n%{http_code}')"
+          CODE="$(echo "$RESPONSE" | tail -n1)"
+          BODY="$(echo "$RESPONSE" | sed '$d')"
+          echo "Modrinth response code: $CODE"
+          if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
+            echo "$BODY" >&2
+            exit 1
+          fi
+          echo "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); print('Published Modrinth version', d.get('id'))"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: antimojangplus-fabric-jars
-          path: dist/*.jar
+          name: antimojangplus-fabric-release
+          path: |
+            dist/*.jar
+            dist/SHA256SUMS.txt
+            release-notes.md
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: AntiMojangPlus Fabric ${{ steps.version.outputs.tag }}
-          generate_release_notes: true
-          files: dist/*.jar
+          tag_name: ${{ needs.check.outputs.tag }}
+          name: AntiMojangPlus Fabric ${{ needs.check.outputs.tag }}
+          body_path: release-notes.md
+          draft: ${{ inputs.draft == true }}
+          files: |
+            dist/*.jar
+            dist/SHA256SUMS.txt
           fail_on_unmatched_files: true

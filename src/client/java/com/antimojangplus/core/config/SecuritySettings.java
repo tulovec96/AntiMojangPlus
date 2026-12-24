@@ -12,7 +12,7 @@ import static com.antimojangplus.core.config.SecurityConstants.Brands.*;
  * Settings for client spoofing and privacy protection.
  */
 public class SecuritySettings {
-    
+
     /**
      * Signing modes for chat messages.
      * Controls whether messages are cryptographically signed.
@@ -61,7 +61,7 @@ public class SecuritySettings {
         /** No consent screen. Pack is always stripped; user may still toggle it on. */
         ALWAYS_ON
     }
-    
+
     // Brand spoofing — when true, the client advertises a vanilla brand and blocks
     // ALL outbound custom payloads. When false, the natural Fabric brand passes
     // through and channels are filtered via the Whitelist tab (Block All / Auto /
@@ -86,7 +86,7 @@ public class SecuritySettings {
     // into ClientLanguage as a vanilla client would; only textures/sounds/models/fonts
     // are filtered out via LangOnlyPackResources.
     private StripMode packStripMode = StripMode.MANUAL;
-    
+
     // Alerts
     private boolean showAlerts = true;
     private boolean showToasts = true;
@@ -98,7 +98,7 @@ public class SecuritySettings {
 
     // Chat Signing
     private SigningMode signingMode = SigningMode.SIGN;
-    
+
     // Privacy
     private boolean disableTelemetry = true;
 
@@ -114,21 +114,35 @@ public class SecuritySettings {
     // Unified network protection: inbound packet rate limiting (anti resource exhaustion).
     private boolean packetRateLimitEnabled = true;
     private int maxPacketsPerSecond = 10_000;
+    private int packetBurstSize = 10_000;
+    private boolean channelRateLimitEnabled = true;
+    private int maxPacketsPerChannel = 2_000;
+    private boolean adaptiveRateLimitEnabled = true;
+    private int maxPacketBytes = 2_097_152;
 
     // Unified anti-abuse policy: when false, violations are only logged.
     private boolean abuseBlockingEnabled = true;
-    
+
+    // Resource-pack protection extras
+    private boolean stripServerPackFonts = false;
+
+    // Server profiles and local rules (data only, no remote fetch)
+    private boolean profilesEnabled = true;
+    private boolean rulesEnabled = false;
+
+    // UI / privacy state
+    private boolean onboardingDone = false;
+    private boolean tokenWarningShown = false;
+    private boolean reduceMotion = false;
+    private boolean configBackupsEnabled = true;
+
     // UI Settings
     private int buttonX = -1;
     private int buttonY = -1;
 
-    // Update notification
-    private String skippedUpdateVersion = "";
-    private boolean tamperWarningDismissed = false;
-
     // One-time hints (persisted, never shown again)
     private boolean alertHintShown = false;
-    
+
     // Whitelist settings
     private WhitelistMode whitelistMode = WhitelistMode.AUTO;
     // Snapshot of whitelistMode taken when spoofAsVanilla flipped on, so we can
@@ -166,7 +180,7 @@ public class SecuritySettings {
 
     public boolean isIsolatePackCache() { return isolatePackCache; }
     public void setIsolatePackCache(boolean isolatePackCache) { this.isolatePackCache = isolatePackCache; }
-    
+
     public boolean isBlockLocalPackUrls() { return blockLocalPackUrls; }
     public void setBlockLocalPackUrls(boolean blockLocalPackUrls) { this.blockLocalPackUrls = blockLocalPackUrls; }
 
@@ -175,22 +189,22 @@ public class SecuritySettings {
 
     public boolean isTranslationProtectionEnabled() { return translationProtection; }
     public void setTranslationProtection(boolean enabled) { this.translationProtection = enabled; }
-    
+
     public boolean isFakeDefaultKeybinds() { return fakeDefaultKeybinds; }
     public void setFakeDefaultKeybinds(boolean enabled) { this.fakeDefaultKeybinds = enabled; }
-    
+
     public boolean isMeteorFix() { return meteorFix; }
     public void setMeteorFix(boolean enabled) { this.meteorFix = enabled; }
 
     public StripMode getPackStripMode() { return packStripMode; }
     public void setPackStripMode(StripMode mode) { this.packStripMode = mode != null ? mode : StripMode.MANUAL; }
-    
+
     public boolean isShowAlerts() { return showAlerts; }
     public void setShowAlerts(boolean showAlerts) { this.showAlerts = showAlerts; }
-    
+
     public boolean isShowToasts() { return showToasts; }
     public void setShowToasts(boolean showToasts) { this.showToasts = showToasts; }
-    
+
     public boolean isLogDetections() { return logDetections; }
     public void setLogDetections(boolean logDetections) { this.logDetections = logDetections; }
 
@@ -225,19 +239,55 @@ public class SecuritySettings {
     public int getMaxPacketsPerSecond() { return maxPacketsPerSecond; }
     public void setMaxPacketsPerSecond(int limit) { this.maxPacketsPerSecond = limit; }
 
+    public int getPacketBurstSize() { return packetBurstSize; }
+    public void setPacketBurstSize(int size) { this.packetBurstSize = size; }
+
+    public boolean isChannelRateLimitEnabled() { return channelRateLimitEnabled; }
+    public void setChannelRateLimitEnabled(boolean enabled) { this.channelRateLimitEnabled = enabled; }
+
+    public int getMaxPacketsPerChannel() { return maxPacketsPerChannel; }
+    public void setMaxPacketsPerChannel(int limit) { this.maxPacketsPerChannel = limit; }
+
+    public boolean isAdaptiveRateLimitEnabled() { return adaptiveRateLimitEnabled; }
+    public void setAdaptiveRateLimitEnabled(boolean enabled) { this.adaptiveRateLimitEnabled = enabled; }
+
+    public int getMaxPacketBytes() { return maxPacketBytes; }
+    public void setMaxPacketBytes(int bytes) { this.maxPacketBytes = bytes; }
+
     public boolean isAbuseBlockingEnabled() { return abuseBlockingEnabled; }
     public void setAbuseBlockingEnabled(boolean enabled) { this.abuseBlockingEnabled = enabled; }
-    
+
+    public boolean isStripServerPackFonts() { return stripServerPackFonts; }
+    public void setStripServerPackFonts(boolean strip) { this.stripServerPackFonts = strip; }
+
+    public boolean isProfilesEnabled() { return profilesEnabled; }
+    public void setProfilesEnabled(boolean enabled) { this.profilesEnabled = enabled; }
+
+    public boolean isRulesEnabled() { return rulesEnabled; }
+    public void setRulesEnabled(boolean enabled) { this.rulesEnabled = enabled; }
+
+    public boolean isOnboardingDone() { return onboardingDone; }
+    public void setOnboardingDone(boolean done) { this.onboardingDone = done; }
+
+    public boolean isTokenWarningShown() { return tokenWarningShown; }
+    public void setTokenWarningShown(boolean shown) { this.tokenWarningShown = shown; }
+
+    public boolean isReduceMotion() { return reduceMotion; }
+    public void setReduceMotion(boolean reduceMotion) { this.reduceMotion = reduceMotion; }
+
+    public boolean isConfigBackupsEnabled() { return configBackupsEnabled; }
+    public void setConfigBackupsEnabled(boolean enabled) { this.configBackupsEnabled = enabled; }
+
     public int[] getButtonPosition() {
         if (buttonX < 0 || buttonY < 0) return null;
         return new int[] { buttonX, buttonY };
     }
-    
+
     public void setButtonPosition(int x, int y) {
         this.buttonX = x;
         this.buttonY = y;
     }
-    
+
     // Alert hint methods
     public boolean isAlertHintShown() { return alertHintShown; }
     public void setAlertHintShown(boolean shown) { this.alertHintShown = shown; }
@@ -257,14 +307,6 @@ public class SecuritySettings {
         return whitelistMode == WhitelistMode.CUSTOM && modId != null && whitelistedMods.contains(modId);
     }
 
-    // Update notification methods
-    public String getSkippedUpdateVersion() { return skippedUpdateVersion; }
-    public void setSkippedUpdateVersion(String version) { this.skippedUpdateVersion = version != null ? version : ""; }
-    public boolean isVersionSkipped(String version) { return version != null && version.equals(skippedUpdateVersion); }
-
-    public boolean isTamperWarningDismissed() { return tamperWarningDismissed; }
-    public void setTamperWarningDismissed(boolean dismissed) { this.tamperWarningDismissed = dismissed; }
-
     public String getEffectiveBrand() {
         return spoofAsVanilla ? VANILLA : FABRIC;
     }
@@ -276,7 +318,7 @@ public class SecuritySettings {
     public boolean isFabricMode() {
         return !spoofAsVanilla;
     }
-    
+
     public JsonObject toJson() {
         JsonObject json = new JsonObject();
         json.addProperty("spoofAsVanilla", spoofAsVanilla);
@@ -298,7 +340,19 @@ public class SecuritySettings {
         json.addProperty("allowAllBlockedServers", allowAllBlockedServers);
         json.addProperty("packetRateLimitEnabled", packetRateLimitEnabled);
         json.addProperty("maxPacketsPerSecond", maxPacketsPerSecond);
+        json.addProperty("packetBurstSize", packetBurstSize);
+        json.addProperty("channelRateLimitEnabled", channelRateLimitEnabled);
+        json.addProperty("maxPacketsPerChannel", maxPacketsPerChannel);
+        json.addProperty("adaptiveRateLimitEnabled", adaptiveRateLimitEnabled);
+        json.addProperty("maxPacketBytes", maxPacketBytes);
         json.addProperty("abuseBlockingEnabled", abuseBlockingEnabled);
+        json.addProperty("stripServerPackFonts", stripServerPackFonts);
+        json.addProperty("profilesEnabled", profilesEnabled);
+        json.addProperty("rulesEnabled", rulesEnabled);
+        json.addProperty("onboardingDone", onboardingDone);
+        json.addProperty("tokenWarningShown", tokenWarningShown);
+        json.addProperty("reduceMotion", reduceMotion);
+        json.addProperty("configBackupsEnabled", configBackupsEnabled);
         JsonArray domainsArray = new JsonArray();
         for (String domain : customDomains) {
             domainsArray.add(domain);
@@ -306,8 +360,6 @@ public class SecuritySettings {
         json.add("customDomains", domainsArray);
         json.addProperty("buttonX", buttonX);
         json.addProperty("buttonY", buttonY);
-        json.addProperty("skippedUpdateVersion", skippedUpdateVersion);
-        json.addProperty("tamperWarningDismissed", tamperWarningDismissed);
         json.addProperty("alertHintShown", alertHintShown);
 
         // Whitelist settings
@@ -323,7 +375,7 @@ public class SecuritySettings {
 
         return json;
     }
-    
+
     public static SecuritySettings fromJson(JsonObject json) {
         SecuritySettings s = new SecuritySettings();
         if (json.has("spoofAsVanilla")) {
@@ -389,7 +441,19 @@ public class SecuritySettings {
         if (json.has("allowAllBlockedServers")) s.allowAllBlockedServers = json.get("allowAllBlockedServers").getAsBoolean();
         if (json.has("packetRateLimitEnabled")) s.packetRateLimitEnabled = json.get("packetRateLimitEnabled").getAsBoolean();
         if (json.has("maxPacketsPerSecond")) s.maxPacketsPerSecond = json.get("maxPacketsPerSecond").getAsInt();
+        if (json.has("packetBurstSize")) s.packetBurstSize = json.get("packetBurstSize").getAsInt();
+        if (json.has("channelRateLimitEnabled")) s.channelRateLimitEnabled = json.get("channelRateLimitEnabled").getAsBoolean();
+        if (json.has("maxPacketsPerChannel")) s.maxPacketsPerChannel = json.get("maxPacketsPerChannel").getAsInt();
+        if (json.has("adaptiveRateLimitEnabled")) s.adaptiveRateLimitEnabled = json.get("adaptiveRateLimitEnabled").getAsBoolean();
+        if (json.has("maxPacketBytes")) s.maxPacketBytes = json.get("maxPacketBytes").getAsInt();
         if (json.has("abuseBlockingEnabled")) s.abuseBlockingEnabled = json.get("abuseBlockingEnabled").getAsBoolean();
+        if (json.has("stripServerPackFonts")) s.stripServerPackFonts = json.get("stripServerPackFonts").getAsBoolean();
+        if (json.has("profilesEnabled")) s.profilesEnabled = json.get("profilesEnabled").getAsBoolean();
+        if (json.has("rulesEnabled")) s.rulesEnabled = json.get("rulesEnabled").getAsBoolean();
+        if (json.has("onboardingDone")) s.onboardingDone = json.get("onboardingDone").getAsBoolean();
+        if (json.has("tokenWarningShown")) s.tokenWarningShown = json.get("tokenWarningShown").getAsBoolean();
+        if (json.has("reduceMotion")) s.reduceMotion = json.get("reduceMotion").getAsBoolean();
+        if (json.has("configBackupsEnabled")) s.configBackupsEnabled = json.get("configBackupsEnabled").getAsBoolean();
         if (json.has("customDomains") && json.get("customDomains").isJsonArray()) {
             s.customDomains = new HashSet<>();
             JsonArray domainsArray = json.getAsJsonArray("customDomains");
@@ -403,8 +467,6 @@ public class SecuritySettings {
         }
         if (json.has("buttonX")) s.buttonX = json.get("buttonX").getAsInt();
         if (json.has("buttonY")) s.buttonY = json.get("buttonY").getAsInt();
-        if (json.has("skippedUpdateVersion")) s.skippedUpdateVersion = json.get("skippedUpdateVersion").getAsString();
-        if (json.has("tamperWarningDismissed")) s.tamperWarningDismissed = json.get("tamperWarningDismissed").getAsBoolean();
         if (json.has("alertHintShown")) s.alertHintShown = json.get("alertHintShown").getAsBoolean();
 
         // Whitelist settings (new tri-state, with backward compat for old boolean)
@@ -441,7 +503,7 @@ public class SecuritySettings {
 
         return s;
     }
-    
+
     public void copyFrom(SecuritySettings other) {
         this.spoofAsVanilla = other.spoofAsVanilla;
         this.isolatePackCache = other.isolatePackCache;
@@ -463,11 +525,21 @@ public class SecuritySettings {
         this.customDomains = new HashSet<>(other.customDomains);
         this.packetRateLimitEnabled = other.packetRateLimitEnabled;
         this.maxPacketsPerSecond = other.maxPacketsPerSecond;
+        this.packetBurstSize = other.packetBurstSize;
+        this.channelRateLimitEnabled = other.channelRateLimitEnabled;
+        this.maxPacketsPerChannel = other.maxPacketsPerChannel;
+        this.adaptiveRateLimitEnabled = other.adaptiveRateLimitEnabled;
+        this.maxPacketBytes = other.maxPacketBytes;
         this.abuseBlockingEnabled = other.abuseBlockingEnabled;
+        this.stripServerPackFonts = other.stripServerPackFonts;
+        this.profilesEnabled = other.profilesEnabled;
+        this.rulesEnabled = other.rulesEnabled;
+        this.onboardingDone = other.onboardingDone;
+        this.tokenWarningShown = other.tokenWarningShown;
+        this.reduceMotion = other.reduceMotion;
+        this.configBackupsEnabled = other.configBackupsEnabled;
         this.buttonX = other.buttonX;
         this.buttonY = other.buttonY;
-        this.skippedUpdateVersion = other.skippedUpdateVersion;
-        this.tamperWarningDismissed = other.tamperWarningDismissed;
         this.alertHintShown = other.alertHintShown;
         this.whitelistMode = other.whitelistMode;
         this.previousWhitelistMode = other.previousWhitelistMode;

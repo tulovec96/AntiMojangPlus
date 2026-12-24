@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture;
  * Screen for adding a new account via session token.
  */
 public class AddAccountScreen extends Screen {
-    
+
     private final Screen parent;
     private EditBox tokenInput;
     private EditBox refreshTokenInput;
@@ -32,23 +32,23 @@ public class AddAccountScreen extends Screen {
     private boolean isValidating = false;
     private StringWidget titleLabel;
     private StringWidget statusLabel;
-    
+
     public AddAccountScreen(Screen parent) {
         super(SecurityLang.component(SecurityStrings.ACCOUNT_SCREEN_SESSION_TITLE));
         this.parent = parent;
         this.statusMessage = Component.literal("");
     }
-    
+
     @Override
     protected void init() {
         int centerX = this.width / 2;
         int centerY = this.height / 2;
-        
+
         // Title label - always visible (centered manually)
         int titleWidth = this.font.width(this.title);
         this.titleLabel = new StringWidget(centerX - titleWidth / 2, centerY - 75, titleWidth, 20, this.title, this.font);
         this.addRenderableWidget(this.titleLabel);
-        
+
         // Token input field
         this.tokenInput = new EditBox(
                 this.font,
@@ -74,11 +74,11 @@ public class AddAccountScreen extends Screen {
         this.refreshTokenInput.setMaxLength(8192);
         this.refreshTokenInput.setHint(SecurityLang.component(SecurityStrings.ACCOUNT_SCREEN_REFRESH_HINT));
         this.addRenderableWidget(this.refreshTokenInput);
-        
+
         // Status label - updated dynamically (centered manually, width updated in render)
         this.statusLabel = new StringWidget(centerX - 150, centerY + 45, 300, 20, Component.literal(""), this.font);
         this.addRenderableWidget(this.statusLabel);
-        
+
         // Add button
         this.addButton = Button.builder(SecurityLang.component(SecurityStrings.ACCOUNT_SCREEN_ADD_BUTTON), button -> {
             addAccount();
@@ -90,11 +90,11 @@ public class AddAccountScreen extends Screen {
             this.onClose();
         }).bounds(centerX + 5, centerY + 15, 100, 20).build();
         this.addRenderableWidget(this.cancelButton);
-        
+
         // Focus the token input
         this.setInitialFocus(this.tokenInput);
     }
-    
+
     private void addAccount() {
         String token = tokenInput.getValue().trim();
         String refreshToken = refreshTokenInput.getValue().trim();
@@ -119,7 +119,7 @@ public class AddAccountScreen extends Screen {
                 }
             } catch (Exception ignored) {}
         }
-        
+
         if (token.isEmpty()) {
             statusMessage = SecurityLang.component(SecurityStrings.ACCOUNT_ERROR_EMPTY_TOKEN);
             if (statusLabel != null) {
@@ -138,30 +138,30 @@ public class AddAccountScreen extends Screen {
         if (statusLabel != null) {
             statusLabel.setMessage(statusMessage);
         }
-        
+
         // Validate in background thread
         final String finalToken = token;
         final String finalRefreshToken = refreshToken;
         CompletableFuture.runAsync(() -> {
-            SessionAccount account = finalRefreshToken.isEmpty() 
+            SessionAccount account = finalRefreshToken.isEmpty()
                     ? new SessionAccount(finalToken)
                     : new SessionAccount(finalToken, finalRefreshToken);
             boolean valid = account.fetchInfo();
-            
+
             // Update UI on main thread
             Minecraft.getInstance().execute(() -> {
                 isValidating = false;
                 addButton.active = true;
-                
+
                 if (valid) {
                     // Add to account manager
                     AccountManager.getInstance().add(account);
-                    
+
                     // Login immediately
                     if (account.login()) {
                         AccountManager.getInstance().setActiveAccountUuid(account.getUuid());
                     }
-                    
+
                     String successMsg = SecurityLang.tr(SecurityStrings.ACCOUNT_SUCCESS_ADDED, account.getUsername());
                     if (account.hasRefreshToken()) {
                         successMsg += SecurityLang.tr(SecurityStrings.ACCOUNT_SUCCESS_REFRESH_SUFFIX);
@@ -184,7 +184,7 @@ public class AddAccountScreen extends Screen {
             });
         });
     }
-    
+
     //? if >=26.4 {
     /*@Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
@@ -263,7 +263,7 @@ public class AddAccountScreen extends Screen {
         }
     }
     //?}
-    
+
     @Override
     public void onClose() {
         // Get the parent's parent (the screen before SecurityConfigScreen)
@@ -280,7 +280,7 @@ public class AddAccountScreen extends Screen {
         /*this.minecraft.setScreen(new SecurityConfigScreen(grandParent, 3));*/
         //?}
     }
-    
+
     // keyPressed signature changed in 1.21.9 to use KeyEvent
     //? if <1.21.9 {
     @Override

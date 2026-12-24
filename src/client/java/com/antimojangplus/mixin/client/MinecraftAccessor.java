@@ -18,19 +18,19 @@ import org.spongepowered.asm.mixin.gen.Accessor;
  */
 @Mixin(Minecraft.class)
 public interface MinecraftAccessor {
-    
+
     @Mutable
     @Accessor("user")
     void antimojangplus$setUser(User user);
-    
+
     @Mutable
     @Accessor("profileKeyPairManager")
     void antimojangplus$setProfileKeyPairManager(ProfileKeyPairManager manager);
-    
+
     @Mutable
     @Accessor("userApiService")
     void antimojangplus$setUserApiService(UserApiService service);
-    
+
     @Mutable
     @Accessor("playerSocialManager")
     void antimojangplus$setPlayerSocialManager(PlayerSocialManager manager);

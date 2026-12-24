@@ -9,6 +9,14 @@ import com.antimojangplus.utilities.lang.SecurityStrings;
 import com.antimojangplus.mixin.MeteorMixinCanceller;
 import com.antimojangplus.exploit_prevention.ResourcePackGuard;
 import com.antimojangplus.permissions.ModRegistry;
+import com.antimojangplus.core.policy.AuditLog;
+import com.antimojangplus.core.policy.ClipboardGuard;
+import com.antimojangplus.core.policy.DiagnosticsReport;
+import com.antimojangplus.core.policy.RiskWarnings;
+import com.antimojangplus.core.policy.SettingsPresets;
+import com.antimojangplus.core.security.SafeModeState;
+import com.antimojangplus.core.security.SecurityManager;
+import com.antimojangplus.core.security.SelfTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 //? if >=26.1 {
@@ -48,23 +56,25 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 public class SecurityConfigScreen extends Screen {
-    private static final Function<Boolean, Component> COLORED_BOOL_TO_TEXT = b -> 
-        Boolean.TRUE.equals(b) 
-            ? Component.literal("\u00A7aON") 
+    private static final Function<Boolean, Component> COLORED_BOOL_TO_TEXT = b ->
+        Boolean.TRUE.equals(b)
+            ? Component.literal("\u00A7aON")
             : Component.literal("\u00A7cOFF");
-    
+
     // Track which account is currently logging in (null = none)
     private static volatile String loggingInAccountUuid = null;
     // Track if we're currently logging out
     private static volatile boolean isLoggingOut = false;
     // Animation ticks for loading indicators - volatile for thread safety
     private static volatile int animationTicks = 0;
-    
+
     // Helper method to create CycleButton builder with values in correct order
     // API changed in 1.21.11 - builder() now requires a default value parameter and doesn't have withInitialValue()
     // IMPORTANT: withValues() must be called BEFORE withInitialValue() for the initial value to work (pre-1.21.11)
@@ -77,14 +87,14 @@ public class SecurityConfigScreen extends Screen {
         return CycleButton.<T>builder(valueToText).withValues(values).withInitialValue(initialValue);
     }
     //?}
-    
+
     private final Screen parent;
     private final SecurityConfig config;
-    
+
     public Screen getParent() {
         return parent;
     }
-    
+
     //? if >=26.2 {
     /*private net.minecraft.client.gui.components.tabs.MenuTabBar tabWidget;*/
     //?} else {
@@ -92,13 +102,14 @@ public class SecurityConfigScreen extends Screen {
     //?}
     private final TabManager tabManager = new TabManager(this::addRenderableWidget, this::removeWidget);
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this);
-    
+
     private Button doneButton;
     private Button resetButton;
     private StringWidget versionLabel;
     private int currentTab = 0;
     private double scrollOffset = 0;
     private List<Tab> tabs;
+    private boolean tokenWarningOpenedThisScreen = false;
 
     //? if <1.20.3 {
     /*// 1.20.1 / 1.20.2: Tab.visitChildren only accepts AbstractWidget, but
@@ -124,19 +135,23 @@ public class SecurityConfigScreen extends Screen {
         this.currentTab = initialTab;
         this.scrollOffset = scrollOffset;
     }
-    
+
     @Override
     protected void init() {
         // Build tabs with current settings
         SecuritySettings settings = config.getSettings();
-        
+
         this.tabs = List.of(
             createProtectionTab(settings),
             createWhitelistTab(settings),
             createMiscTab(settings),
-            createAccountsTab()
+            createAccountsTab(),
+            createNetworkTab(settings),
+            createServerAccessTab(settings),
+            createDashboardTab(settings),
+            createToolsTab(settings)
         );
-        
+
         //? if >=26.4 {
         /*net.minecraft.client.gui.components.tabs.MenuTabBar.Builder tabBarBuilder =
                 net.minecraft.client.gui.components.tabs.MenuTabBar.builder(this.tabManager, this.width);
@@ -155,28 +170,41 @@ public class SecurityConfigScreen extends Screen {
         //?}
         this.addRenderableWidget(this.tabWidget);
         this.tabWidget.selectTab(this.currentTab, false);
-        
+
         // Create footer buttons
         // Accounts tab is index 3 - reset button doesn't apply to accounts
         boolean isAccountsTab = this.currentTab == 3;
         this.resetButton = Button.builder(Component.translatable("controls.reset"), button -> {
-            SecuritySettings defaults = new SecuritySettings();
-            settings.copyFrom(defaults);
-            config.save();
-            refreshScreen();
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new ConfirmActionScreen(this,
+                    SecurityLang.component(SecurityStrings.MSG_RESET_CONFIRM_TITLE),
+                    List.of(SecurityLang.component(SecurityStrings.MSG_RESET_CONFIRM)),
+                    () -> {
+                        config.getSettings().copyFrom(new SecuritySettings());
+                        config.save();
+                    }));*/
+            //?} else {
+            this.minecraft.setScreen(new ConfirmActionScreen(this,
+                    SecurityLang.component(SecurityStrings.MSG_RESET_CONFIRM_TITLE),
+                    List.of(SecurityLang.component(SecurityStrings.MSG_RESET_CONFIRM)),
+                    () -> {
+                        config.getSettings().copyFrom(new SecuritySettings());
+                        config.save();
+                    }));
+            //?}
         }).width(150)
           .tooltip(Tooltip.create(SecurityLang.component(isAccountsTab
                   ? SecurityStrings.BUTTON_RESET_DISABLED_TOOLTIP
                   : SecurityStrings.BUTTON_RESET_TOOLTIP)))
           .build();
-        
+
         // Disable reset button on Accounts tab
         this.resetButton.active = !isAccountsTab;
-        
+
         this.doneButton = Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
                 .width(150)
                 .build();
-        
+
         //? if >=1.20.3 {
         LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(8));
         //?} else {
@@ -186,7 +214,7 @@ public class SecurityConfigScreen extends Screen {
         *///?}
         footer.addChild(this.resetButton);
         footer.addChild(this.doneButton);
-        
+
         this.layout.visitWidgets(widget -> {
             widget.setTabOrderGroup(1);
             this.addRenderableWidget(widget);
@@ -207,7 +235,7 @@ public class SecurityConfigScreen extends Screen {
         this.versionLabel.setTooltip(Tooltip.create(SecurityLang.component(SecurityStrings.VERSION_TOOLTIP_UPTODATE)));
         this.addRenderableWidget(this.versionLabel);
     }
-    
+
     private Tab createProtectionTab(SecuritySettings settings) {
         List<AbstractWidget> widgets = new ArrayList<>();
 
@@ -372,23 +400,23 @@ public class SecurityConfigScreen extends Screen {
 
         return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_PROTECTION), widgets);
     }
-    
+
     private Tab createMiscTab(SecuritySettings settings) {
         List<AbstractWidget> widgets = new ArrayList<>();
-        
+
         // Alerts & Logging Section
         widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_ALERTS)));
-        
+
         widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isShowAlerts())
                 .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_SHOW_ALERTS)))
                 .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_SHOW_ALERTS),
                 (button, value) -> { settings.setShowAlerts(value); config.save(); }));
-        
+
         widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isShowToasts())
                 .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_SHOW_TOASTS)))
                 .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_SHOW_TOASTS),
                 (button, value) -> { settings.setShowToasts(value); config.save(); }));
-        
+
         widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isLogDetections())
                 .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_LOG_DETECTIONS)))
                 .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_LOG_DETECTIONS),
@@ -407,34 +435,434 @@ public class SecurityConfigScreen extends Screen {
                 .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_DEBUG_COMMAND),
                 (button, value) -> { settings.setDebugCommand(value); config.save(); }));
 
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_ACCESSIBILITY)));
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isReduceMotion())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_REDUCE_MOTION)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_REDUCE_MOTION),
+                (button, value) -> { settings.setReduceMotion(value); config.save(); }));
+
         return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_MISC), widgets);
     }
-    
+
+    private static List<Integer> numbers(int current, int... presets) {
+        List<Integer> out = new ArrayList<>();
+        for (int p : presets) out.add(p);
+        if (!out.contains(current)) out.add(current);
+        out.sort(Integer::compareTo);
+        return out;
+    }
+
+    private Tab createNetworkTab(SecuritySettings settings) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_NETWORK)));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isPacketRateLimitEnabled())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PACKET_RATE_LIMIT)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_PACKET_RATE_LIMIT),
+                        (button, value) -> { settings.setPacketRateLimitEnabled(value); config.save(); }));
+
+        widgets.add(cycleBuilder(v -> Component.literal(String.valueOf(v)),
+                        numbers(settings.getMaxPacketsPerSecond(), 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000),
+                        settings.getMaxPacketsPerSecond())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_MAX_PACKETS)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_MAX_PACKETS_PER_SECOND),
+                        (button, value) -> { settings.setMaxPacketsPerSecond(value); config.save(); }));
+
+        widgets.add(cycleBuilder(v -> Component.literal(String.valueOf(v)),
+                        numbers(settings.getPacketBurstSize(), 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000),
+                        settings.getPacketBurstSize())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PACKET_BURST)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_PACKET_BURST),
+                        (button, value) -> { settings.setPacketBurstSize(value); config.save(); }));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isChannelRateLimitEnabled())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_CHANNEL_RATE_LIMIT)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_CHANNEL_RATE_LIMIT),
+                        (button, value) -> { settings.setChannelRateLimitEnabled(value); config.save(); }));
+
+        widgets.add(cycleBuilder(v -> Component.literal(String.valueOf(v)),
+                        numbers(settings.getMaxPacketsPerChannel(), 100, 250, 500, 1000, 2000, 5000, 10000),
+                        settings.getMaxPacketsPerChannel())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_MAX_PACKETS_PER_CHANNEL)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_MAX_PACKETS_PER_CHANNEL),
+                        (button, value) -> { settings.setMaxPacketsPerChannel(value); config.save(); }));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isAdaptiveRateLimitEnabled())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_ADAPTIVE_RATE_LIMIT)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_ADAPTIVE_RATE_LIMIT),
+                        (button, value) -> { settings.setAdaptiveRateLimitEnabled(value); config.save(); }));
+
+        widgets.add(cycleBuilder(v -> Component.literal(v + " bytes"),
+                        numbers(settings.getMaxPacketBytes(), 65536, 262144, 524288, 1048576, 2097152, 4194304, 8388608),
+                        settings.getMaxPacketBytes())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_MAX_PACKET_BYTES)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_MAX_PACKET_BYTES),
+                        (button, value) -> { settings.setMaxPacketBytes(value); config.save(); }));
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_ABUSE)));
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isAbuseBlockingEnabled())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_ABUSE_BLOCKING)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_ABUSE_BLOCKING),
+                        (button, value) -> { settings.setAbuseBlockingEnabled(value); config.save(); refreshScreen(); }));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isStripServerPackFonts())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_STRIP_PACK_FONTS)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_STRIP_PACK_FONTS),
+                        (button, value) -> { settings.setStripServerPackFonts(value); config.save(); }));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isRulesEnabled())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_LOCAL_RULES)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_LOCAL_RULES),
+                        (button, value) -> { settings.setRulesEnabled(value); config.save(); refreshScreen(); }));
+        String rulesStatus = !settings.isRulesEnabled()
+                ? SecurityLang.tr(SecurityStrings.MSG_RULES_DISABLED)
+                : (config.getLocalRules().all().isEmpty()
+                        ? SecurityLang.tr(SecurityStrings.MSG_RULES_EMPTY)
+                        : SecurityLang.tr(SecurityStrings.MSG_RULES_LINE, config.getLocalRules().all().size()));
+        widgets.add(createSectionHeader(rulesStatus));
+
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_TEST_HOST), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new RuleTesterScreen(this, "", List.of()));*/
+            //?} else {
+            this.minecraft.setScreen(new RuleTesterScreen(this, "", List.of()));
+            //?}
+        }).size(230, 20).tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_HOST_TESTER))).build());
+
+        return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_NETWORK), widgets);
+    }
+
+    private Tab createServerAccessTab(SecuritySettings settings) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_SERVER_ACCESS)));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isAllowAllBlockedServers())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_ALLOW_ALL_SERVERS)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_ALLOW_ALL_SERVERS),
+                        (button, value) -> {
+                            if (value) {
+                                //? if >=26.2 {
+                                /*this.minecraft.setScreenAndShow(new ConfirmActionScreen(this,
+                                        SecurityLang.component(SecurityStrings.MSG_ALLOW_ALL_CONFIRM_TITLE),
+                                        List.of(SecurityLang.component(SecurityStrings.MSG_ALLOW_ALL_CONFIRM)),
+                                        () -> {
+                                            config.getSettings().setAllowAllBlockedServers(true);
+                                            config.save();
+                                        }));*/
+                                //?} else {
+                                this.minecraft.setScreen(new ConfirmActionScreen(this,
+                                        SecurityLang.component(SecurityStrings.MSG_ALLOW_ALL_CONFIRM_TITLE),
+                                        List.of(SecurityLang.component(SecurityStrings.MSG_ALLOW_ALL_CONFIRM)),
+                                        () -> {
+                                            config.getSettings().setAllowAllBlockedServers(true);
+                                            config.save();
+                                        }));
+                                //?}
+                            } else {
+                                settings.setAllowAllBlockedServers(false);
+                                config.save();
+                                refreshScreen();
+                            }
+                        }));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isBypassNameBan())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_BYPASS_NAME_BAN)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_BYPASS_NAME_BAN),
+                        (button, value) -> { settings.setBypassNameBan(value); config.save(); }));
+
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_MANAGE_DOMAINS), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new DomainListScreen(this, ""));*/
+            //?} else {
+            this.minecraft.setScreen(new DomainListScreen(this, ""));
+            //?}
+        }).size(230, 20).tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_DOMAIN_LIST))).build());
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_PROFILES)));
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isProfilesEnabled())
+                .withTooltip(v -> Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PROFILES_ENABLED)))
+                .create(0, 0, 230, 20, SecurityLang.component(SecurityStrings.OPTION_PROFILES_ENABLED),
+                        (button, value) -> { settings.setProfilesEnabled(value); config.save(); refreshScreen(); }));
+
+        String server = config.getCurrentServer();
+        boolean hasServer = server != null && !server.isEmpty() && !"unknown".equals(server);
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_ACTIVE_PROFILE,
+                config.getActiveProfileName() == null ? "-" : config.getActiveProfileName())));
+        if (!hasServer) {
+            widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_NO_SERVER)));
+        } else {
+            widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_SAVE_PROFILE), button -> {
+                String cleaned = server.replaceAll("[^A-Za-z0-9._-]", "_");
+                String base = cleaned.length() > 40 ? cleaned.substring(0, 40) : cleaned;
+                String name = base;
+                int n = 2;
+                while (config.getProfiles().get(name) != null && n < 50) {
+                    name = base + "-" + n;
+                    n++;
+                }
+                config.saveProfileForCurrentServer(name);
+                refreshScreen();
+            }).size(230, 20).tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PROFILE_SAVE))).build());
+        }
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_MANAGE_PROFILES), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new ProfilesScreen(this, 0, ""));*/
+            //?} else {
+            this.minecraft.setScreen(new ProfilesScreen(this, 0, ""));
+            //?}
+        }).size(230, 20).build());
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_PROFILE_COUNT, config.getProfiles().size())));
+
+        return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_SERVER_ACCESS), widgets);
+    }
+
+    private Tab createDashboardTab(SecuritySettings settings) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        SecurityManager manager = SecurityManager.getInstance();
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_DASHBOARD)));
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_BLOCKED_TOTAL, manager.getMetrics().getTotalBlocked())));
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_BLOCKED_TODAY,
+                manager.getMetrics().getBlockedToday(System.currentTimeMillis()))));
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_PACKETS_DROPPED,
+                manager.getMetrics().getPacketsDropped(), manager.getMetrics().getPacketsSeen())));
+        int shownModules = 0;
+        for (Map.Entry<String, Long> e : manager.getMetrics().getModuleCounts().entrySet()) {
+            if (shownModules >= 6) break;
+            widgets.add(createSectionHeader("  " + e.getKey() + ": " + e.getValue()));
+            shownModules++;
+        }
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_CLEAR_METRICS), button -> {
+            manager.clearDiagnostics();
+            refreshScreen();
+        }).size(230, 20).build());
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_WARNINGS)));
+        List<RiskWarnings.Warning> warnings = RiskWarnings.evaluate(settings);
+        if (warnings.isEmpty()) {
+            widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_NO_WARNINGS)));
+        } else {
+            for (RiskWarnings.Warning w : warnings) {
+                widgets.add(Button.builder(Component.literal(SecurityLang.tr(w.messageKey()) + "  [" + w.level().name() + "]"), button -> {
+                    if (RiskWarnings.applyFix(w.fixId(), config.getSettings())) {
+                        config.save();
+                    }
+                    refreshScreen();
+                }).size(230, 20).tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_WARNING_FIX))).build());
+            }
+        }
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_SELF_TEST)));
+        SelfTest.Report report = SelfTest.getLastReport();
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_SELF_TEST_SUMMARY,
+                report.passed(), report.failed(), report.warned())));
+        int shownItems = 0;
+        for (SelfTest.Item item : report.items) {
+            if (shownItems >= 14) break;
+            if (item.status() == SelfTest.Status.PASS && shownItems >= 6) continue;
+            String line = "[" + item.status().name() + "] " + item.name() + ": " + item.detail();
+            widgets.add(createSectionHeader(line.length() > 46 ? line.substring(0, 45) + "..." : line));
+            shownItems++;
+        }
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_RUN_SELF_TEST), button -> {
+            SelfTest.runAndLog();
+            refreshScreen();
+        }).size(230, 20).build());
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_CONFLICTS)));
+        List<CompatChecker.Finding> findings = CompatChecker.detect();
+        if (findings.isEmpty()) {
+            widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_CONFLICTS_NONE)));
+        } else {
+            int shownFindings = 0;
+            for (CompatChecker.Finding f : findings) {
+                if (shownFindings >= 6) break;
+                String line = "[" + f.severity().name() + "] " + f.displayName() + " " + f.version();
+                widgets.add(createSectionHeader(line.length() > 46 ? line.substring(0, 45) + "..." : line));
+                shownFindings++;
+            }
+        }
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_RECENT_CHANGES)));
+        List<String> recent = config.recentlyChanged();
+        if (recent.isEmpty()) {
+            widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_NO_RECENT_CHANGES)));
+        } else {
+            int shownRecent = 0;
+            for (String key : recent) {
+                if (shownRecent >= 6) break;
+                widgets.add(createSectionHeader("  " + key));
+                shownRecent++;
+            }
+        }
+
+        boolean paused = manager.isPaused();
+        boolean safeMode = SafeModeState.wasAutoActivated();
+        widgets.add(createSectionHeader(paused
+                ? SecurityLang.tr(SecurityStrings.MSG_PANIC_ON, manager.getPauseReason())
+                : SecurityLang.tr(SecurityStrings.MSG_PANIC_OFF)));
+        if (safeMode) {
+            widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.MSG_SAFE_MODE)));
+            widgets.add(Button.builder(SecurityLang.component(SecurityStrings.BUTTON_EXIT_SAFE_MODE), button -> {
+                SafeModeState.clear();
+                refreshScreen();
+            }).size(230, 20).build());
+        }
+        widgets.add(Button.builder(Component.literal(SecurityLang.tr(SecurityStrings.OPTION_PANIC) + ": " + (paused ? "ON" : "OFF")), button -> {
+            manager.setPaused(!manager.isPaused(), "panic");
+            refreshScreen();
+        }).size(230, 20).tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PANIC))).build());
+
+        return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_DASHBOARD), widgets);
+    }
+
+    private Tab createToolsTab(SecuritySettings settings) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_PRESETS)));
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_PRESET_BALANCED), button ->
+                openPresetPreview(SettingsPresets.Preset.BALANCED)).size(230, 20)
+                .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PRESET_BALANCED))).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_PRESET_MAX_PRIVACY), button ->
+                openPresetPreview(SettingsPresets.Preset.MAX_PRIVACY)).size(230, 20)
+                .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PRESET_MAX_PRIVACY))).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_PRESET_COMPATIBILITY), button ->
+                openPresetPreview(SettingsPresets.Preset.COMPATIBILITY)).size(230, 20)
+                .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_PRESET_COMPATIBILITY))).build());
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_LOGS_DIAGNOSTICS)));
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_OPEN_LOGS), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new LogViewerScreen(this, 0, 0, 0));*/
+            //?} else {
+            this.minecraft.setScreen(new LogViewerScreen(this, 0, 0, 0));
+            //?}
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_COPY_DIAGNOSTICS), button -> {
+            Map<String, String> summary = new LinkedHashMap<>();
+            summary.put("spoofAsVanilla", String.valueOf(settings.isSpoofAsVanilla()));
+            summary.put("allowAllBlockedServers", String.valueOf(settings.isAllowAllBlockedServers()));
+            summary.put("packetRateLimit", String.valueOf(settings.isPacketRateLimitEnabled()));
+            summary.put("maxPacketsPerSecond", String.valueOf(settings.getMaxPacketsPerSecond()));
+            summary.put("profiles", String.valueOf(config.getProfiles().size()));
+            summary.put("rulesEnabled", String.valueOf(settings.isRulesEnabled()));
+            Map<String, String> counters = new LinkedHashMap<>();
+            counters.put("totalBlocked", String.valueOf(SecurityManager.getInstance().getMetrics().getTotalBlocked()));
+            counters.put("packetsSeen", String.valueOf(SecurityManager.getInstance().getMetrics().getPacketsSeen()));
+            counters.put("packetsDropped", String.valueOf(SecurityManager.getInstance().getMetrics().getPacketsDropped()));
+            String report = DiagnosticsReport.build(AntiMojangPlus.getVersion(),
+                    FabricLoader.getInstance().getModContainer("minecraft")
+                            .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("unknown"),
+                    System.getProperty("java.version", "unknown"), summary, counters, AuditLog.snapshot());
+            ClipboardGuard.copySensitive(report);
+            AuditLog.add("INFO", "diagnostics", "diagnostics report copied");
+        }).size(230, 20).tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_DIAGNOSTICS))).build());
+
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_CONFIG_FILE)));
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_COPY_CONFIG), button -> {
+            ClipboardGuard.copySensitive(config.exportConfig());
+            AuditLog.add("INFO", "config", "config copied to clipboard");
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_IMPORT_CONFIG), button -> {
+            String clip;
+            try {
+                clip = this.minecraft.keyboardHandler.getClipboard();
+            } catch (Throwable t) {
+                clip = "";
+            }
+            SecurityConfig.ImportResult result = config.importConfig(clip == null ? "" : clip.trim());
+            AuditLog.add(result.ok ? "INFO" : "WARN", "config", result.ok
+                    ? "config imported, changed=" + result.changed
+                    : "config import failed: " + result.message);
+            refreshScreen();
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_BACKUP_NOW), button -> {
+            boolean ok = config.backupNow();
+            AuditLog.add(ok ? "INFO" : "WARN", "config", ok ? "backup written" : "backup skipped");
+            refreshScreen();
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_RESTORE_BACKUP), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new ConfirmActionScreen(this,
+                    SecurityLang.component(SecurityStrings.OPTION_RESTORE_BACKUP),
+                    List.of(SecurityLang.component(SecurityStrings.MSG_RESTORE_CONFIRM)),
+                    config::restoreLatestBackup));*/
+            //?} else {
+            this.minecraft.setScreen(new ConfirmActionScreen(this,
+                    SecurityLang.component(SecurityStrings.OPTION_RESTORE_BACKUP),
+                    List.of(SecurityLang.component(SecurityStrings.MSG_RESTORE_CONFIRM)),
+                    config::restoreLatestBackup));
+            //?}
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_RELOAD_CONFIG), button -> {
+            boolean ok = config.reloadFromDisk();
+            AuditLog.add(ok ? "INFO" : "WARN", "config", ok ? "config reloaded" : "config reload failed");
+            refreshScreen();
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_SETUP_WIZARD), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new OnboardingScreen(this));*/
+            //?} else {
+            this.minecraft.setScreen(new OnboardingScreen(this));
+            //?}
+        }).size(230, 20).build());
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_OPEN_CONFIG_FOLDER), button -> {
+            openConfigFolder();
+        }).size(230, 20).build());
+
+        return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_TOOLS), widgets);
+    }
+
+    private void openPresetPreview(SettingsPresets.Preset preset) {
+        //? if >=26.2 {
+        /*this.minecraft.setScreenAndShow(new PresetPreviewScreen(this, preset));*/
+        //?} else {
+        this.minecraft.setScreen(new PresetPreviewScreen(this, preset));
+        //?}
+    }
+
+    private void openConfigFolder() {
+        try {
+            java.io.File dir = SecurityConfig.getConfigDir().toFile();
+            if (java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().open(dir);
+                return;
+            }
+            String os = System.getProperty("os.name", "").toLowerCase();
+            if (os.contains("win")) {
+                new ProcessBuilder("explorer", dir.getAbsolutePath()).start();
+            } else if (os.contains("mac")) {
+                new ProcessBuilder("open", dir.getAbsolutePath()).start();
+            } else {
+                new ProcessBuilder("xdg-open", dir.getAbsolutePath()).start();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private Tab createAccountsTab() {
         List<AbstractWidget> widgets = new ArrayList<>();
         AccountManager accountManager = AccountManager.getInstance();
-        
+
         // Section header
         widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_ACCOUNTS)));
-        
+
         // Current account info
         String currentUser = Minecraft.getInstance().getUser().getName();
         widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.ACCOUNT_CURRENT, currentUser)));
-        
+
         // List saved accounts
         if (!accountManager.getAccounts().isEmpty()) {
             widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_SAVED_ACCOUNTS)));
-            
+
             for (Account account : accountManager.getAccounts()) {
                 String displayName = account.getUsername() + (account.isCracked() ? " \u00A77(offline)" : "");
                 // Check if this account is actually the current logged-in user (not just stored as active)
                 boolean isLoggedIn = currentUser.equals(account.getUsername());
                 boolean isValid = account.isValid();
-                
+
                 // Create account row with both buttons side by side
                 // Check if this account is currently logging in
                 boolean isLoggingIn = account.getUuid() != null && account.getUuid().equals(loggingInAccountUuid);
-                
+
                 // Green only if actually logged in, red if invalid, yellow if logging in/out, white otherwise
                 String buttonText;
                 if (isLoggingIn) {
@@ -452,7 +880,7 @@ public class SecurityConfigScreen extends Screen {
                 } else {
                     buttonText = displayName;
                 }
-                
+
                 String refreshInfo = (account instanceof SessionAccount sa && sa.hasRefreshToken()) ? "\n\u00A72Auto-refresh enabled" : "";
                 String tooltip;
                 if (!isValid) {
@@ -472,7 +900,7 @@ public class SecurityConfigScreen extends Screen {
                         tooltip = "Click to login as " + displayName + refreshInfo;
                     }
                 }
-                
+
                 widgets.add(new AccountRowWidget(
                         buttonText,
                         tooltip,
@@ -486,7 +914,7 @@ public class SecurityConfigScreen extends Screen {
                                 // Logout to original account in background thread
                                 isLoggingOut = true;
                                 AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Logging out of account: {}", account.getUsername());
-                                
+
                                 CompletableFuture.runAsync(() -> {
                                     accountManager.logout();
                                 }).whenComplete((result, error) -> {
@@ -500,7 +928,7 @@ public class SecurityConfigScreen extends Screen {
                                 // Login to this account in background thread
                                 loggingInAccountUuid = account.getUuid();
                                 AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Logging into account: {}", account.getUsername());
-                                
+
                                 CompletableFuture.runAsync(() -> {
                                     boolean success = account.login();
                                     if (success) {
@@ -539,7 +967,7 @@ public class SecurityConfigScreen extends Screen {
                         }
                 ));
             }
-            
+
             // Refresh button to revalidate all accounts
             Button refreshButton = Button.builder(SecurityLang.component(
                     accountManager.isRefreshing() ? SecurityStrings.BUTTON_REFRESHING : SecurityStrings.BUTTON_REFRESH_ALL
@@ -555,18 +983,18 @@ public class SecurityConfigScreen extends Screen {
             }).size(230, 20)              .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.BUTTON_REFRESH_TOOLTIP)))
 
               .build();
-            
+
             // Disable button if already refreshing
             if (accountManager.isRefreshing()) {
                 refreshButton.active = false;
             }
-            
+
             widgets.add(refreshButton);
         }
-        
+
         // Add account section
         widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_ADD_ACCOUNT)));
-        
+
         // Add button to open add account dialog
         widgets.add(Button.builder(SecurityLang.component(SecurityStrings.ACCOUNT_ADD_SESSION), button -> {
             //? if >=26.2 {
@@ -587,7 +1015,7 @@ public class SecurityConfigScreen extends Screen {
         }).size(230, 20)
           .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.ACCOUNT_ADD_OFFLINE_TOOLTIP)))
           .build());
-        
+
         // Import/Export buttons
         widgets.add(new ImportExportRowWidget(
                 // Import action
@@ -599,17 +1027,53 @@ public class SecurityConfigScreen extends Screen {
                     openExportDialog();
                 }
         ));
-        
+
+        // Session health and token safety (PRIV-01, PRIV-02, PRIV-03)
+        widgets.add(createSectionHeader(SecurityLang.tr(SecurityStrings.SECTION_SESSION_HEALTH)));
+        int validCount = 0;
+        int invalidCount = 0;
+        int refreshCount = 0;
+        for (Account account : accountManager.getAccounts()) {
+            if (account.isValid()) validCount++; else invalidCount++;
+            if (account instanceof SessionAccount sa && sa.hasRefreshToken()) refreshCount++;
+        }
+        widgets.add(createSectionHeader(validCount + " valid / " + invalidCount + " invalid / " + refreshCount + " refresh"));
+        if (!accountManager.getAccounts().isEmpty()) {
+            widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_COPY_ACCOUNTS), button ->
+                    ClipboardGuard.copySensitive(accountManager.exportToJson())).size(230, 20)
+                    .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_DIAGNOSTICS))).build());
+        }
+        widgets.add(Button.builder(SecurityLang.component(SecurityStrings.OPTION_CLEAR_ACCOUNTS), button -> {
+            //? if >=26.2 {
+            /*this.minecraft.setScreenAndShow(new ConfirmActionScreen(this,
+                    SecurityLang.component(SecurityStrings.MSG_CLEAR_ACCOUNTS_TITLE),
+                    List.of(SecurityLang.component(SecurityStrings.MSG_CLEAR_ACCOUNTS_CONFIRM)),
+                    () -> {
+                        accountManager.clearAll();
+                        CompletableFuture.runAsync(accountManager::logout);
+                    }));*/
+            //?} else {
+            this.minecraft.setScreen(new ConfirmActionScreen(this,
+                    SecurityLang.component(SecurityStrings.MSG_CLEAR_ACCOUNTS_TITLE),
+                    List.of(SecurityLang.component(SecurityStrings.MSG_CLEAR_ACCOUNTS_CONFIRM)),
+                    () -> {
+                        accountManager.clearAll();
+                        CompletableFuture.runAsync(accountManager::logout);
+                    }));
+            //?}
+        }).size(230, 20)
+          .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.TOOLTIP_CLEAR_ACCOUNTS))).build());
+
         return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_ACCOUNTS), widgets);
     }
-    
+
     private void openImportDialog() {
         new Thread(() -> {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 PointerBuffer filters = stack.mallocPointer(1);
                 filters.put(stack.UTF8("*.json"));
                 filters.flip();
-                
+
                 String result = TinyFileDialogs.tinyfd_openFileDialog(
                     "Import Accounts",
                     "",
@@ -617,13 +1081,13 @@ public class SecurityConfigScreen extends Screen {
                     "JSON Files (*.json)",
                     false
                 );
-                
+
                 if (result == null) return;
-                
+
                 File file = new File(result);
                 String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
                 int imported = AccountManager.getInstance().importFromJson(content);
-                
+
                 // Refresh UI on main thread
                 Minecraft.getInstance().execute(() -> {
                     if (imported > 0) {
@@ -636,39 +1100,39 @@ public class SecurityConfigScreen extends Screen {
             }
         }, "AntiMojangPlus-Import-Thread").start();
     }
-    
+
     private void openExportDialog() {
         new Thread(() -> {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 PointerBuffer filters = stack.mallocPointer(1);
                 filters.put(stack.UTF8("*.json"));
                 filters.flip();
-                
+
                 String result = TinyFileDialogs.tinyfd_saveFileDialog(
                     "Export Accounts",
                     "antimojangplus-accounts-export.json",
                     filters,
                     "JSON Files (*.json)"
                 );
-                
+
                 if (result == null) return;
-                
+
                 File file = new File(result);
                 if (!file.getName().toLowerCase().endsWith(".json")) {
                     file = new File(file.getParentFile(), file.getName() + ".json");
                 }
-                
+
                 String json = AccountManager.getInstance().exportToJson();
                 Files.write(file.toPath(), json.getBytes(StandardCharsets.UTF_8),
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-                    
+
                 AntiMojangPlus.LOGGER.info("[AntiMojangPlus] Exported accounts to {}", file.getPath());
             } catch (Exception e) {
                 AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Failed to export accounts: {}", e.getMessage());
             }
         }, "AntiMojangPlus-Export-Thread").start();
     }
-    
+
     // Custom widget for account row (account button + remove button side by side)
     private static class AccountRowWidget extends AbstractWidget {
         private final Button accountButton;
@@ -678,35 +1142,35 @@ public class SecurityConfigScreen extends Screen {
         //? if >=1.21.9 {
         /*private boolean wasMouseDown = false;*/
         //?}
-        
+
         public AccountRowWidget(String accountName, String tooltip, boolean isActive, Runnable onAccountClick, Runnable onRemoveClick) {
             super(0, 0, 230, 20, Component.empty());
             this.onAccountClick = onAccountClick;
             this.onRemoveClick = onRemoveClick;
-            
+
             this.accountButton = Button.builder(Component.literal(accountName), btn -> onAccountClick.run())
                     .size(150, 20)
                     .tooltip(Tooltip.create(Component.literal(tooltip)))
                     .build();
-            
+
             this.removeButton = Button.builder(SecurityLang.component(SecurityStrings.BUTTON_REMOVE), btn -> onRemoveClick.run())
                     .size(55, 20)
                     .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.BUTTON_REMOVE_TOOLTIP)))
                     .build();
         }
-        
+
         @Override
         public void setX(int x) {
             super.setX(x);
             updateButtonPositions();
         }
-        
+
         @Override
         public void setY(int y) {
             super.setY(y);
             updateButtonPositions();
         }
-        
+
         private void updateButtonPositions() {
             // Center the pair of buttons
             int totalWidth = 150 + 5 + 55; // account button + gap + remove button
@@ -716,7 +1180,7 @@ public class SecurityConfigScreen extends Screen {
             removeButton.setX(startX + 150 + 5);
             removeButton.setY(getY());
         }
-        
+
         //? if >=26.4 {
         /*@Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
@@ -739,7 +1203,7 @@ public class SecurityConfigScreen extends Screen {
             removeButton.render(graphics, mouseX, mouseY, partialTick);
         }
         //?}
-        
+
         // Forward mouse clicks to child buttons
         //? if >=1.21.9 {
         /*@Override
@@ -770,48 +1234,48 @@ public class SecurityConfigScreen extends Screen {
             return false;
         }
         //?}
-        
+
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             accountButton.updateNarration(output);
         }
     }
-    
+
     // Custom widget for import/export row
     private static class ImportExportRowWidget extends AbstractWidget {
         private final Button importButton;
         private final Button exportButton;
         private final Runnable onImportAction;
         private final Runnable onExportAction;
-        
+
         public ImportExportRowWidget(Runnable onImport, Runnable onExport) {
             super(0, 0, 230, 20, Component.empty());
             this.onImportAction = onImport;
             this.onExportAction = onExport;
-            
+
             this.importButton = Button.builder(SecurityLang.component(SecurityStrings.BUTTON_IMPORT), btn -> onImport.run())
                     .size(100, 20)
                     .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.BUTTON_IMPORT_TOOLTIP)))
                     .build();
-            
+
             this.exportButton = Button.builder(SecurityLang.component(SecurityStrings.BUTTON_EXPORT), btn -> onExport.run())
                     .size(100, 20)
                     .tooltip(Tooltip.create(SecurityLang.component(SecurityStrings.BUTTON_EXPORT_TOOLTIP)))
                     .build();
         }
-        
+
         @Override
         public void setX(int x) {
             super.setX(x);
             updateButtonPositions();
         }
-        
+
         @Override
         public void setY(int y) {
             super.setY(y);
             updateButtonPositions();
         }
-        
+
         private void updateButtonPositions() {
             int totalWidth = 100 + 5 + 100;
             int startX = getX() + (getWidth() - totalWidth) / 2;
@@ -820,7 +1284,7 @@ public class SecurityConfigScreen extends Screen {
             exportButton.setX(startX + 100 + 5);
             exportButton.setY(getY());
         }
-        
+
         //? if >=26.4 {
         /*@Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
@@ -843,7 +1307,7 @@ public class SecurityConfigScreen extends Screen {
             exportButton.render(graphics, mouseX, mouseY, partialTick);
         }
         //?}
-        
+
         // Forward mouse clicks to child buttons
         //? if >=1.21.9 {
         /*@Override
@@ -874,13 +1338,13 @@ public class SecurityConfigScreen extends Screen {
             return false;
         }
         //?}
-        
+
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             importButton.updateNarration(output);
         }
     }
-    
+
     // Custom widget for toggle all on/off row in whitelist
     private static class ToggleAllRowWidget extends AbstractWidget {
         private final Button enableAllButton;
@@ -1096,7 +1560,7 @@ public class SecurityConfigScreen extends Screen {
 
         return new WidgetTab(SecurityLang.component(SecurityStrings.TAB_WHITELIST), widgets);
     }
-    
+
     /** Every installed top-level mod (platform mods + JIJ children excluded), listed as-is so any mod is whitelistable. */
     private static List<ModContainer> getWhitelistableMods() {
         return FabricLoader.getInstance().getAllMods().stream()
@@ -1128,7 +1592,7 @@ public class SecurityConfigScreen extends Screen {
         //?} else
         /*return new StringWidget(230, 20, Component.literal(text), Minecraft.getInstance().font);*/
     }
-    
+
     private int getCurrentTabIndex() {
         if (this.tabs != null && this.tabManager.getCurrentTab() != null) {
             for (int i = 0; i < this.tabs.size(); i++) {
@@ -1139,7 +1603,7 @@ public class SecurityConfigScreen extends Screen {
         }
         return this.currentTab;
     }
-    
+
     private double getCurrentScrollOffset() {
         Tab currentTab = this.tabManager.getCurrentTab();
         if (currentTab instanceof WidgetTab widgetTab) {
@@ -1148,7 +1612,7 @@ public class SecurityConfigScreen extends Screen {
         return 0;
     }
 
-    private void refreshScreen() {
+    void refreshScreen() {
         int tabIndex = getCurrentTabIndex();
         double scroll = getCurrentScrollOffset();
         //? if >=26.2 {
@@ -1242,8 +1706,27 @@ public class SecurityConfigScreen extends Screen {
             int currentTabIndex = getCurrentTabIndex();
             boolean isAccountsTab = currentTabIndex == 3;
             this.resetButton.active = !isAccountsTab;
+            if (isAccountsTab && !this.tokenWarningOpenedThisScreen
+                    && !config.getSettings().isTokenWarningShown()) {
+                this.tokenWarningOpenedThisScreen = true;
+                Minecraft.getInstance().execute(() -> {
+                    boolean isCurrent;
+                    //? if >=26.2 {
+                    /*isCurrent = this.minecraft.gui.screen() == this;*/
+                    //?} else {
+                    isCurrent = this.minecraft.screen == this;
+                    //?}
+                    if (isCurrent) {
+                        //? if >=26.2 {
+                        /*this.minecraft.setScreenAndShow(new TokenWarningScreen(this.parent));*/
+                        //?} else {
+                        this.minecraft.setScreen(new TokenWarningScreen(this.parent));
+                        //?}
+                    }
+                });
+            }
         }
-        
+
         // Animate login/logout loading text
         if (loggingInAccountUuid != null || isLoggingOut) {
             animationTicks++;
@@ -1265,7 +1748,7 @@ public class SecurityConfigScreen extends Screen {
         this.minecraft.setScreen(parent);
         //?}
     }
-    
+
     //? if >=1.21.6 {
     // === Scrollable Tab implementation ===
     private class WidgetTab implements Tab {
@@ -1299,12 +1782,12 @@ public class SecurityConfigScreen extends Screen {
             // Apply saved scroll offset instead of resetting
             scrollableList.setScrollAmount(scrollOffset);
         }
-        
+
         @Override
         public Component getTabExtraNarration() {
             return Component.empty();
         }
-        
+
         public double getScrollAmount() {
             return scrollableList.currentScrollAmount();
         }
@@ -1443,7 +1926,7 @@ public class SecurityConfigScreen extends Screen {
             return this.x0 + this.width / 2 + 124;
         }
         *///?}
-        
+
 
         public static class WidgetEntry extends ContainerObjectSelectionList.Entry<WidgetEntry> {
             private final AbstractWidget widget;
@@ -1512,12 +1995,12 @@ public class SecurityConfigScreen extends Screen {
             public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
                 return widget.mouseClicked(event, doubleClick);
             }
-            
+
             @Override
             public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
                 return widget.keyPressed(event);
             }
-            
+
             @Override
             public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
                 return widget.charTyped(event);
@@ -1527,12 +2010,12 @@ public class SecurityConfigScreen extends Screen {
             public boolean mouseClicked(double mouseX, double mouseY, int button) {
                 return widget.mouseClicked(mouseX, mouseY, button);
             }
-            
+
             @Override
             public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
                 return widget.keyPressed(keyCode, scanCode, modifiers);
             }
-            
+
             @Override
             public boolean charTyped(char chr, int modifiers) {
                 return widget.charTyped(chr, modifiers);
@@ -1540,7 +2023,7 @@ public class SecurityConfigScreen extends Screen {
             //?}
         }
     }
-    
+
     /**
      * Display helper for WhitelistMode enum.
      */

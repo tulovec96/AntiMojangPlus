@@ -8,6 +8,8 @@ import com.antimojangplus.core.config.SecuritySettings;
 import com.antimojangplus.exploit_prevention.SecurityFromPacketAccess;
 import com.antimojangplus.exploit_prevention.TranslationProtectionHandler;
 import com.antimojangplus.exploit_prevention.TranslationProtectionHandler.InterceptionType;
+import com.antimojangplus.core.policy.ComponentPolicy;
+import com.antimojangplus.monitoring.SecurityLogger;
 import com.antimojangplus.permissions.ModRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.locale.Language;
@@ -118,8 +120,17 @@ public abstract class TranslatableContentsMixin implements SecurityFromPacketAcc
         // In exploit context — always notify header (cooldown prevents spam)
         TranslationProtectionHandler.notifyExploitDetected();
 
+        // Reject oversized keys/fallbacks before any lookup (SEC-06).
+        if (!ComponentPolicy.isTranslationKeyAllowed(translationKey)
+                || !ComponentPolicy.isFallbackAllowed(defaultValue)) {
+            TranslationProtectionHandler.notifyExploitDetected();
+            SecurityLogger.security("TRANSLATION_KEY_PROTECTION",
+                    "component limit: oversized translation key or fallback rejected");
+            return ComponentPolicy.isFallbackAllowed(defaultValue) ? defaultValue : "";
+        }
+
         SecurityConfig config = SecurityConfig.getInstance();
-        SecuritySettings settings = config.getSettings();
+        SecuritySettings settings = config.getEffectiveSettings();
 
         // If protection is disabled, still log but allow resolution
         if (!config.isTranslationProtectionEnabled()) {

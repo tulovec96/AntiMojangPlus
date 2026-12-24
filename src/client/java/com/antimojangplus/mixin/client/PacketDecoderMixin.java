@@ -4,6 +4,8 @@ package com.antimojangplus.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.antimojangplus.monitoring.PacketContext;
+import com.antimojangplus.network.NetworkGuard;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.PacketDecoder;
 import net.minecraft.network.codec.StreamCodec;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,6 +23,12 @@ public class PacketDecoderMixin {
         PacketContext.setProcessingPacket(true);
         PacketContext.setDecodingPayload(true);
         try {
+            if (buffer instanceof FriendlyByteBuf friendly) {
+                int readable = friendly.readableBytes();
+                if (!NetworkGuard.allowInboundBytes(readable, PacketContext.getPacketName())) {
+                    throw new io.netty.handler.codec.DecoderException("Packet exceeds configured size limit");
+                }
+            }
             return original.call(instance, buffer);
         } finally {
             PacketContext.setDecodingPayload(false);

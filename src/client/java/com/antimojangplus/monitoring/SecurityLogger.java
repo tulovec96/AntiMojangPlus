@@ -1,16 +1,21 @@
 package com.antimojangplus.monitoring;
 
 import com.antimojangplus.AntiMojangPlus;
-import com.antimojangplus.utilities.InputValidator;
+import com.antimojangplus.core.policy.AuditLog;
+import com.antimojangplus.core.policy.PolicyLimits;
+import com.antimojangplus.core.policy.Redactor;
+import com.antimojangplus.core.policy.RotatingFileLog;
+import net.fabricmc.loader.api.FabricLoader;
 
-import java.util.regex.Pattern;
+import java.nio.file.Path;
 
 /**
- * Central security logger with severity levels and secret redaction.
+ * Central security logger with severity levels, secret redaction, an in-memory
+ * audit ring and a rotating file log.
  *
- * <p>All timestamps use ISO-8601 UTC. Log lines never include access/refresh
- * tokens, session tokens or Authorization header values. The redaction patterns
- * are defensive: even if a caller passes a token by mistake, it is masked.</p>
+ * <p>Line format is stable: {@code [ISO-UTC] [LEVEL] [category] message}.
+ * Access/refresh/session tokens, Authorization headers, passwords and secrets
+ * are always masked, even if a caller passes one by mistake.</p>
  */
 public final class SecurityLogger {
 
@@ -18,49 +23,92 @@ public final class SecurityLogger {
         INFO, WARN, ERROR, SECURITY
     }
 
-    private static final Pattern BEARER = Pattern.compile("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+");
-    private static final Pattern TOKEN_FIELD = Pattern.compile(
-            "(?i)(\"?(?:accessToken|refreshToken|sessionToken|token|authorization|password|secret)\"?\\s*[:=]\\s*\"?)([^\"\\s,}]+)");
-    private static final int MAX_MESSAGE_LENGTH = 1024;
+    private static volatile RotatingFileLog fileLog;
+    private static volatile boolean fileLogFailed = false;
 
     private SecurityLogger() {}
 
     public static String redact(String message) {
-        if (message == null) return "";
-        String out = BEARER.matcher(message).replaceAll("$1[REDACTED]");
-        out = TOKEN_FIELD.matcher(out).replaceAll("$1[REDACTED]");
-        return InputValidator.truncate(out, MAX_MESSAGE_LENGTH);
+        return Redactor.redact(message);
     }
 
     public static String format(Level level, String category, String message) {
-        String safeCategory = category == null ? "general" : category.replaceAll("[^A-Za-z0-9_.-]", "");
-        String ts = java.time.Instant.now().toString();
-        return "[" + ts + "] [" + level.name() + "] [" + safeCategory + "] " + redact(message);
+        return AuditLog.formatLine(System.currentTimeMillis(),
+                level == null ? "INFO" : level.name(),
+                category,
+                message);
+    }
+
+    private static void emit(Level level, String category, String message) {
+        long now = System.currentTimeMillis();
+        String line = AuditLog.formatLine(now, level.name(), category, message);
+        AuditLog.add(now, level.name(), category, message);
+        writeFile(line);
+        switch (level) {
+            case INFO -> AntiMojangPlus.LOGGER.info(line);
+            case WARN -> AntiMojangPlus.LOGGER.warn(line);
+            case ERROR -> AntiMojangPlus.LOGGER.error(line);
+            case SECURITY -> AntiMojangPlus.LOGGER.warn(line);
+        }
+    }
+
+    private static RotatingFileLog fileLog() {
+        if (fileLog == null && !fileLogFailed) {
+            synchronized (SecurityLogger.class) {
+                if (fileLog == null && !fileLogFailed) {
+                    try {
+                        Path dir = FabricLoader.getInstance().getConfigDir().resolve("antimojangplus-logs");
+                        fileLog = new RotatingFileLog(dir, "security.log",
+                                PolicyLimits.LOG_FILE_MAX_BYTES, PolicyLimits.LOG_FILE_KEEP,
+                                PolicyLimits.LOG_LINE_MAX_LENGTH);
+                    } catch (Throwable ignored) {
+                        fileLogFailed = true;
+                    }
+                }
+            }
+        }
+        return fileLog;
+    }
+
+    private static void writeFile(String line) {
+        if (!logEnabled(Level.INFO)) return;
+        RotatingFileLog log = fileLog();
+        if (log != null) log.log(line);
     }
 
     public static void info(String category, String message) {
-        String line = format(Level.INFO, category, message);
-        if (logEnabled(Level.INFO)) AntiMojangPlus.LOGGER.info(line);
+        if (logEnabled(Level.INFO)) emit(Level.INFO, category, message);
     }
 
     public static void warn(String category, String message) {
-        String line = format(Level.WARN, category, message);
-        if (logEnabled(Level.WARN)) AntiMojangPlus.LOGGER.warn(line);
+        if (logEnabled(Level.WARN)) emit(Level.WARN, category, message);
     }
 
     public static void security(String category, String message) {
-        String line = format(Level.SECURITY, category, message);
-        if (logEnabled(Level.SECURITY)) AntiMojangPlus.LOGGER.warn(line);
+        if (logEnabled(Level.SECURITY)) emit(Level.SECURITY, category, message);
     }
 
     public static void error(String category, String message) {
-        String line = format(Level.ERROR, category, message);
-        if (logEnabled(Level.ERROR)) AntiMojangPlus.LOGGER.error(line);
+        emit(Level.ERROR, category, message);
+    }
+
+    /** Stable block line: module, rule, subject and short reason (SEC-13). */
+    public static void block(String module, String rule, String subject, String reason) {
+        if (!logEnabled(Level.SECURITY)) return;
+        String message = "rule=" + safe(rule) + " subject=" + safe(subject) + " reason=" + safe(reason);
+        emit(Level.SECURITY, module, message);
+    }
+
+    private static String safe(String value) {
+        if (value == null) return "";
+        String out = Redactor.redact(value).replace('\n', ' ').replace('\r', ' ');
+        return out.length() > 256 ? out.substring(0, 256) + "..." : out;
     }
 
     private static boolean logEnabled(Level level) {
+        if (level == Level.ERROR) return true;
         try {
-            return com.antimojangplus.core.config.SecurityConfig.getInstance().isLogDetections() || level == Level.ERROR;
+            return com.antimojangplus.core.config.SecurityConfig.getInstance().isLogDetections();
         } catch (Throwable ignored) {
             return true;
         }

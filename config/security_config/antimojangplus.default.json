@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 2,
   "settings": {
     "spoofAsVanilla": false,
     "isolatePackCache": true,
@@ -19,14 +20,25 @@
     "allowAllBlockedServers": true,
     "packetRateLimitEnabled": true,
     "maxPacketsPerSecond": 10000,
+    "packetBurstSize": 10000,
+    "channelRateLimitEnabled": true,
+    "maxPacketsPerChannel": 2000,
+    "adaptiveRateLimitEnabled": true,
+    "maxPacketBytes": 2097152,
     "abuseBlockingEnabled": true,
+    "stripServerPackFonts": false,
+    "profilesEnabled": true,
+    "rulesEnabled": false,
+    "onboardingDone": false,
+    "tokenWarningShown": false,
+    "reduceMotion": false,
+    "configBackupsEnabled": true,
     "customDomains": [],
     "buttonX": -1,
     "buttonY": -1,
-    "skippedUpdateVersion": "",
-    "tamperWarningDismissed": false,
     "alertHintShown": false,
     "whitelistMode": "AUTO",
     "whitelistedMods": []
-  }
+  },
+  "profiles": {}
 }

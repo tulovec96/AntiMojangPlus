@@ -8,6 +8,8 @@ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.antimojangplus.AntiMojangPlus;
 import com.antimojangplus.monitoring.PrivacyLogger;
 import com.antimojangplus.core.config.SecurityConfig;
+import com.antimojangplus.core.config.SettingsSnapshot;
+import com.antimojangplus.core.policy.UrlPolicy;
 import com.antimojangplus.utilities.LocalAddressUtil;
 import net.minecraft.util.HttpUtil;
 import org.spongepowered.asm.mixin.Mixin;
@@ -67,6 +69,14 @@ public class HttpUtilMixin {
             @Local LocalRef<HttpURLConnection> httpURLConnection) throws IOException {
 
         if (!SecurityConfig.getInstance().shouldBlockLocalPackUrls()) return original.call(instance);
+        SettingsSnapshot snapshot = SecurityConfig.getInstance().getSnapshot();
+
+        // Resource-pack URL scheme allowlist (SEC-03): only http/https by default.
+        if (!UrlPolicy.isAllowedScheme(instance.getURL().toString())) {
+            AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Blocked resource pack URL scheme: {}", instance.getURL().getProtocol());
+            PrivacyLogger.alertLocalPortScanDetected(instance.getURL().toString(), true);
+            throw new IllegalStateException("Blocked resource pack URL scheme!");
+        }
 
         if (!LocalAddressUtil.isLocalAddress(LocalAddressUtil.serverAddress)
                 && LocalAddressUtil.isLocalAddress(instance.getURL().getHost())) {
@@ -115,8 +125,7 @@ public class HttpUtilMixin {
                         break;
                     }
                 }
-                if (!proxyUrl.getProtocol().equalsIgnoreCase("http")
-                        && !proxyUrl.getProtocol().equalsIgnoreCase("https")) break;
+                if (!UrlPolicy.isAllowedScheme(proxyUrl.toString())) break;
 
                 if (!LocalAddressUtil.isLocalAddress(LocalAddressUtil.serverAddress)
                         && LocalAddressUtil.isLocalAddress(proxyUrl.getHost())) {
@@ -138,6 +147,11 @@ public class HttpUtilMixin {
                     if (!instance.getURL().getProtocol().equalsIgnoreCase(url.getProtocol())) break;
                 } catch (MalformedURLException exception) {
                     url = new URL(instance.getURL(), instance.getHeaderField("Location"));
+                }
+                if (!UrlPolicy.isAllowedScheme(url.toString())) {
+                    AntiMojangPlus.LOGGER.warn("[AntiMojangPlus] Blocked redirect to disallowed URL scheme: {}", url.getProtocol());
+                    PrivacyLogger.alertLocalPortScanDetected(url.toString(), true);
+                    throw new IllegalStateException("Blocked resource pack redirect scheme!");
                 }
 
                 instance = (HttpURLConnection) url.openConnection(proxy);

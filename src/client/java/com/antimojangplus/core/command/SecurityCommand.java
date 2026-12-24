@@ -5,6 +5,8 @@ import com.antimojangplus.core.config.SecuritySettings;
 import com.antimojangplus.utilities.lang.SecurityLang;
 import com.antimojangplus.utilities.lang.SecurityStrings;
 import com.antimojangplus.permissions.ModRegistry;
+import com.antimojangplus.core.security.SecurityManager;
+import com.antimojangplus.core.security.SecurityModule;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -43,12 +45,12 @@ import java.util.concurrent.CompletableFuture;
  * Usage: /antimojangplus info [mod name]
  */
 public class SecurityCommand {
-    
+
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register(SecurityCommand::registerCommands);
     }
-    
-    private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher, 
+
+    private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher,
                                           CommandBuildContext context) {
         dispatcher.register(
             //? if >=26.1 {
@@ -81,22 +83,72 @@ public class SecurityCommand {
                     //?}
                     .executes(SecurityCommand::showAllChannels))
         );
+
+        // Always-on emergency command: /amp panic and /amp status (no debug flag needed).
+        dispatcher.register(
+            //? if >=26.1 {
+            /*ClientCommands.literal("amp")*/
+            //?} else {
+            ClientCommandManager.literal("amp")
+            //?}
+                .then(
+                    //? if >=26.1 {
+                    /*ClientCommands.literal("panic")*/
+                    //?} else {
+                    ClientCommandManager.literal("panic")
+                    //?}
+                    .executes(SecurityCommand::togglePanic))
+                .then(
+                    //? if >=26.1 {
+                    /*ClientCommands.literal("status")*/
+                    //?} else {
+                    ClientCommandManager.literal("status")
+                    //?}
+                    .executes(SecurityCommand::showStatus))
+        );
     }
-    
+
+    private static int togglePanic(CommandContext<FabricClientCommandSource> ctx) {
+        FabricClientCommandSource source = ctx.getSource();
+        boolean paused = SecurityManager.getInstance().togglePaused("panic");
+        source.sendFeedback(paused
+                ? warning(SecurityLang.tr(SecurityStrings.COMMAND_PANIC_ON))
+                : success(SecurityLang.tr(SecurityStrings.COMMAND_PANIC_OFF)));
+        return 1;
+    }
+
+    private static int showStatus(CommandContext<FabricClientCommandSource> ctx) {
+        FabricClientCommandSource source = ctx.getSource();
+        SecurityManager manager = SecurityManager.getInstance();
+        int enabled = 0;
+        for (SecurityModule module : SecurityModule.values()) {
+            if (manager.isModuleEnabled(module)) enabled++;
+        }
+        source.sendFeedback(header(SecurityLang.tr(SecurityStrings.COMMAND_STATUS_HEADER)));
+        source.sendFeedback(info(SecurityLang.tr(SecurityStrings.COMMAND_STATUS_MODULES,
+                enabled, SecurityModule.values().length)));
+        source.sendFeedback(info(SecurityLang.tr(SecurityStrings.COMMAND_STATUS_BLOCKED,
+                manager.getMetrics().getTotalBlocked(), manager.getMetrics().getPacketsDropped())));
+        if (manager.isPaused()) {
+            source.sendFeedback(warning(SecurityLang.tr(SecurityStrings.COMMAND_STATUS_PAUSED, manager.getPauseReason())));
+        }
+        return 1;
+    }
+
     /**
      * Show help message.
      */
     private static int showHelp(CommandContext<FabricClientCommandSource> ctx) {
         FabricClientCommandSource source = ctx.getSource();
-        
+
         source.sendFeedback(header(SecurityLang.tr(SecurityStrings.COMMAND_HELP_HEADER)));
         source.sendFeedback(Component.empty());
         source.sendFeedback(info(SecurityLang.tr(SecurityStrings.COMMAND_HELP_INFO)));
         source.sendFeedback(info(SecurityLang.tr(SecurityStrings.COMMAND_HELP_CHANNELS)));
-        
+
         return 1;
     }
-    
+
     /**
      * Suggest mod ids that have any trackable content (translation keys,
      * channels, keybinds, or known-pack triples). Includes JIJ submodules —
@@ -125,7 +177,7 @@ public class SecurityCommand {
         }
         return builder.buildFuture();
     }
-    
+
     /**
      * Show overview of all tracked mods.
      */
@@ -169,10 +221,10 @@ public class SecurityCommand {
 
         source.sendFeedback(Component.empty());
         source.sendFeedback(info(SecurityLang.tr(SecurityStrings.COMMAND_OVERVIEW_USE_INFO)));
-        
+
         return 1;
     }
-    
+
     /**
      * Show detailed info for a specific mod.
      */
@@ -263,19 +315,19 @@ public class SecurityCommand {
             });
         }
         source.sendFeedback(isAllowed ? success(statusText) : warning(statusText));
-        
+
         return 1;
     }
-    
-    
+
+
     /**
      * Show all tracked channels.
      */
     private static int showAllChannels(CommandContext<FabricClientCommandSource> ctx) {
         FabricClientCommandSource source = ctx.getSource();
-        
+
         source.sendFeedback(header(SecurityLang.tr(SecurityStrings.COMMAND_CHANNELS_HEADER)));
-        
+
         int totalChannels = 0;
         for (ModRegistry.ModInfo info : ModRegistry.getAllMods()) {
             //? if >=1.21.11 {
@@ -302,7 +354,7 @@ public class SecurityCommand {
                 }
             }
         }
-        
+
         if (totalChannels == 0) {
             source.sendFeedback(warning(SecurityLang.tr(SecurityStrings.COMMAND_CHANNELS_NONE)));
         } else {
@@ -310,11 +362,11 @@ public class SecurityCommand {
             source.sendFeedback(info(SecurityLang.tr(SecurityStrings.COMMAND_CHANNELS_TOTAL, totalChannels)));
             source.sendFeedback(dim(SecurityLang.tr(SecurityStrings.COMMAND_CHANNELS_LEGEND)));
         }
-        
+
         return 1;
     }
-    
-    
+
+
     /** Resolution result for {@link #findMod}. {@code modId} is canonical; {@code displayName} comes from ModInfo when present, else the mod's metadata name. */
     private record Resolved(String modId, String displayName) {}
 
@@ -364,7 +416,7 @@ public class SecurityCommand {
 
         return null;
     }
-    
+
     /** Render a /antimojangplus info section: subheader+count, then "(none)" or up to {@code limit} items (negative = unlimited). */
     private static void renderContentSection(
         FabricClientCommandSource source,

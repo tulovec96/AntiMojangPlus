@@ -1,5 +1,12 @@
 # AntiMojangPlus
 
+## 1.0.2 highlights
+
+- New settings tabs: Network, Servers, Dashboard, Tools. Dashboard, log viewer, rule tester, profiles, presets, backups and setup wizard.
+- Per-packet-type and per-channel rate limits, packet size cap, local rules file, startup self-test and safe mode.
+- Config schema v2 with migrations and backups. Redacted diagnostics copy.
+
+
 A Fabric client mod that puts four privacy mods into one jar. It stops a bunch of server-side tricks used to detect your mods, track your accounts, or probe your local network.
 
 It is the merge of ExploitPreventer, OpSec, No-Chat-Restrictions and AnarchyMod (the offline 9b9t fork).

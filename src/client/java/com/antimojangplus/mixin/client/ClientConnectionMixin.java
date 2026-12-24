@@ -54,10 +54,10 @@ import static com.antimojangplus.core.config.SecurityConstants.Channels.*;
  */
 @Mixin(Connection.class)
 public class ClientConnectionMixin {
-    
+
     @Shadow
     private Channel channel;
-    
+
     @Inject(method = "channelActive", at = @At("HEAD"))
     private void antimojangplus$onChannelActive(ChannelHandlerContext context, CallbackInfo ci) {
         try {
@@ -75,22 +75,22 @@ public class ClientConnectionMixin {
             LocalAddressUtil.serverAddress = null;
         }
     }
-    
+
     @Inject(method = "channelInactive", at = @At("HEAD"))
     private void antimojangplus$onChannelInactive(ChannelHandlerContext context, CallbackInfo ci) {
         AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Disconnected from server");
         LocalAddressUtil.serverAddress = null;
     }
-    
+
     @Unique
     private static final AtomicBoolean antimojangplus$logged = new AtomicBoolean(false);
-    
+
     @Unique
     private volatile boolean antimojangplus$pipelineHandlerInstalled = false;
-    
+
     @Unique
     private static final ThreadLocal<Boolean> antimojangplus$sending = ThreadLocal.withInitial(() -> false);
-    
+
     @Unique
     private void antimojangplus$ensurePipelineHandler() {
         //? if >=1.20.2 {
@@ -120,12 +120,12 @@ public class ClientConnectionMixin {
                 ctx.write(msg, promise);
                 return;
             }
-            
+
             if (!(packet instanceof ServerboundCustomPayloadPacket customPayloadPacket)) {
                 ctx.write(msg, promise);
                 return;
             }
-            
+
             CustomPacketPayload payload = customPayloadPacket.payload();
             //? if >=1.21.11 {
             /*Identifier payloadId = payload.type().id();*/
@@ -193,15 +193,15 @@ public class ClientConnectionMixin {
                         //?}
                             .filter(ModRegistry::isWhitelistedChannel)
                             .toList();
-                        
-                        AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] FABRIC MODE (pipeline) - Filtered channels: {} -> {}", 
+
+                        AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] FABRIC MODE (pipeline) - Filtered channels: {} -> {}",
                             registrationPayload.channels().size(), filtered.size());
-                        
+
                         if (filtered.isEmpty()) {
                             promise.setSuccess();
                             return;
                         }
-                        
+
                         RegistrationPayload newPayload = antimojangplus$createRegistrationPayload(registrationPayload, new ArrayList<>(filtered));
                         if (newPayload != null) {
                             ctx.write(new ServerboundCustomPayloadPacket(newPayload), promise);
@@ -224,7 +224,7 @@ public class ClientConnectionMixin {
                 promise.setSuccess();
                 return;
             }
-            
+
             ctx.write(msg, promise);
         }
     }
@@ -235,18 +235,18 @@ public class ClientConnectionMixin {
         antimojangplus$ensurePipelineHandler();
     }
     //?}
-    
+
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"), cancellable = true)
     private void onSend(Packet<?> packet, CallbackInfo ci) {
         antimojangplus$ensurePipelineHandler();
-        
+
         if (antimojangplus$logged.compareAndSet(false, true)) {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] Connection.send mixin active!");
         }
         handleOutgoingPacket(packet, ci, (Connection)(Object)this);
     }
-    
-    
+
+
     @Unique
     private void handleOutgoingPacket(Packet<?> packet, CallbackInfo ci, Connection connection) {
         //? if <1.20.2 {
@@ -386,17 +386,17 @@ public class ClientConnectionMixin {
             return;
         }*/
         //?}
-        
+
         if (config.getSettings().isVanillaMode()) {
             AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] VANILLA MODE - Blocking: {}", payloadId);
             ci.cancel();
             return;
         }
-        
+
         if (config.getSettings().isFabricMode()) {
             String namespace = payloadId.getNamespace();
             String path = payloadId.getPath();
-            
+
             if (MINECRAFT.equals(namespace) && (REGISTER.equals(path) || UNREGISTER.equals(path))) {
                 //? if >=1.20.5 {
                 if (payload instanceof RegistrationPayload registrationPayload) {
@@ -422,7 +422,7 @@ public class ClientConnectionMixin {
                 ci.cancel();
                 return;
             }
-            
+
             // Everything else gates on isWhitelistedChannel, incl. minecraft: masquerading mods
             // (e.g. fancymenu_packet_bridge) — never short-circuit minecraft: to allow.
             if (ModRegistry.isWhitelistedChannel(payloadId)) {
@@ -488,10 +488,10 @@ public class ClientConnectionMixin {
         //?} else {
         List<ResourceLocation> originalChannels = original.channels();
         //?}
-        
+
         // Track ALL channels before filtering - this is what the server would see
         antimojangplus$trackAllChannels(originalChannels);
-        
+
         // Use ModRegistry.isWhitelistedChannel which handles:
         // - minecraft:* channels
         // - Whitelisted mod channels (including fabric API modules via DEFAULT_FABRIC_MODS)
@@ -502,22 +502,22 @@ public class ClientConnectionMixin {
         //?}
             .filter(ModRegistry::isWhitelistedChannel)
             .toList();
-        
-        AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] FABRIC MODE - Filtered channels: {} -> {}", 
+
+        AntiMojangPlus.LOGGER.debug("[AntiMojangPlus] FABRIC MODE - Filtered channels: {} -> {}",
             originalChannels.size(), filteredChannels.size());
-        
+
         ci.cancel();
-        
+
         if (filteredChannels.isEmpty()) {
             return;
         }
-        
+
         RegistrationPayload filteredPayload = antimojangplus$createRegistrationPayload(original, new ArrayList<>(filteredChannels));
         if (filteredPayload == null) {
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Could not create filtered RegistrationPayload");
             return;
         }
-        
+
         antimojangplus$sending.set(true);
         try {
             connection.send(new ServerboundCustomPayloadPacket(filteredPayload));
@@ -574,7 +574,7 @@ public class ClientConnectionMixin {
         return buf;
     }
     *///?}
-    
+
     /**
      * Static method to track channels - can be called from both instance and static contexts.
      */
@@ -622,7 +622,7 @@ public class ClientConnectionMixin {
             }
         }
     }
-    
+
     //? if >=1.20.5 {
     @Unique
     //? if >=1.21.11 {

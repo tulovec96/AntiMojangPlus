@@ -32,52 +32,52 @@ public class PrivacyLogger {
         }
     };
     private static final Object COOLDOWN_LOCK = new Object();
-    
+
     private static final Set<String> pendingPortScans = ConcurrentHashMap.newKeySet();
     private static final AtomicInteger totalPortScansBlocked = new AtomicInteger(0);
     private static final AtomicBoolean portScanSummaryShown = new AtomicBoolean(false);
-    
+
     private static boolean isToastOnCooldown(String cooldownKey, long cooldownMs) {
         long now = System.currentTimeMillis();
         synchronized (COOLDOWN_LOCK) {
         Long lastToast = toastCooldowns.get(cooldownKey);
-        
+
         if (lastToast != null && (now - lastToast) < cooldownMs) {
             return true;
         }
-        
+
         toastCooldowns.put(cooldownKey, now);
         return false;
         }
     }
-    
+
     public static void clearCooldowns() {
         synchronized (COOLDOWN_LOCK) {
         toastCooldowns.clear();
         }
     }
-    
+
     public enum AlertType {
         WARNING(ChatFormatting.YELLOW, "⚠"),
         DANGER(ChatFormatting.RED, "⛔");
-        
+
         private final ChatFormatting color;
         private final String icon;
-        
+
         AlertType(ChatFormatting color, String icon) {
             this.color = color;
             this.icon = icon;
         }
-        
+
         public ChatFormatting getColor() { return color; }
         public String getIcon() { return icon; }
     }
-    
+
     public static void alert(AlertType type, String message) {
         if (!SecurityConfig.getInstance().shouldShowAlerts()) return;
         sendMessage(type, message);
     }
-    
+
     public static void toast(AlertType type, String title, String message) {
         if (!SecurityConfig.getInstance().shouldShowToasts()) return;
         try {
@@ -86,14 +86,14 @@ public class PrivacyLogger {
             AntiMojangPlus.LOGGER.error("[AntiMojangPlus] Exception in toast(): {}", e.getMessage());
         }
     }
-    
+
     /**
      * Show a toast with title only (no description).
      */
     public static void toast(AlertType type, String title) {
         toast(type, title, null);
     }
-    
+
     private static void toastWithCooldown(AlertType type, String title, String message, String cooldownKey, long cooldownMs) {
         if (isToastOnCooldown(cooldownKey, cooldownMs)) return;
         toast(type, title, message);
@@ -108,12 +108,12 @@ public class PrivacyLogger {
         try {
             Minecraft client = Minecraft.getInstance();
             if (client == null) return;
-            
+
             if (!client.isSameThread()) {
                 client.execute(() -> showToast(type, title, message));
                 return;
             }
-            
+
             //? if >=26.2 {
             /*var toastComponent = client.gui.toastManager();*/
             //?} else if >=1.21.2 {
@@ -122,12 +122,12 @@ public class PrivacyLogger {
             /*var toastComponent = client.getToasts();*/
             //?}
             if (toastComponent == null) return;
-            
+
             Component titleComponent = Component.literal(type.getIcon() + " " + title).withStyle(type.getColor());
-            Component messageComponent = (message != null && !message.isEmpty()) 
-                ? Component.literal(message).withStyle(ChatFormatting.GRAY) 
+            Component messageComponent = (message != null && !message.isEmpty())
+                ? Component.literal(message).withStyle(ChatFormatting.GRAY)
                 : null;
-            
+
             //? if >=1.20.3 {
             SystemToast.add(toastComponent, SystemToast.SystemToastId.PACK_LOAD_FAILURE, titleComponent, messageComponent);
             //?} else {
@@ -219,12 +219,12 @@ public class PrivacyLogger {
         client.player.displayClientMessage(component, false);
         //?}
     }
-    
+
     public static void logDetection(String category, String details) {
         if (!SecurityConfig.getInstance().isLogDetections()) return;
         AntiMojangPlus.LOGGER.info("[Detection:{}] {}", category, details);
     }
-    
+
     /**
      * Alert for local port scan detection.
      * Detection always happens, blocking is optional based on protection setting.
@@ -239,14 +239,14 @@ public class PrivacyLogger {
         String hostPort = extractHostPort(url);
         String action = blocked ? "Blocked" : "Detected (protection OFF)";
         logDetection("LocalPack", action + " local URL probe: " + url);
-        
+
         totalPortScansBlocked.incrementAndGet();
-        
+
         // Limit size of pending port scans
         if (pendingPortScans.size() < SecurityConstants.Limits.MAX_PENDING_PORT_SCANS) {
         pendingPortScans.add(hostPort);
         }
-        
+
         if (!isToastOnCooldown("localpack_alert", SecurityConstants.Timeouts.EXPLOIT_TOAST_COOLDOWN_MS)) {
             alert(AlertType.DANGER, SecurityLang.tr(
                 blocked ? SecurityStrings.ALERT_PORTSCAN_BLOCKED : SecurityStrings.ALERT_PORTSCAN_DETECTED,
@@ -254,7 +254,7 @@ public class PrivacyLogger {
             toast(AlertType.DANGER, SecurityLang.tr(SecurityStrings.TOAST_PORTSCAN));
         }
     }
-    
+
     public static void showPortScanSummary() {
         if (portScanSummaryShown.get() || pendingPortScans.isEmpty()) return;
 
@@ -306,5 +306,5 @@ public class PrivacyLogger {
             return stripped.isEmpty() ? url : stripped;
         }
     }
-    
+
 }

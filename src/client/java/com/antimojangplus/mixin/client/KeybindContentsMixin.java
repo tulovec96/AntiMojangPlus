@@ -24,20 +24,20 @@ import java.util.function.Supplier;
 
 /**
  * Intercepts keybind resolution to protect user privacy.
- * 
+ *
  * Uses packet-origin tagging to only protect content from network packets:
  * - Normal mod UI / client-created content: Allow normal resolution
  * - Server-sent packets (multiplayer): Protect by returning cached defaults or raw key names
- * 
+ *
  * Whitelist priority:
  * 1. Vanilla keybinds - Return cached default value
  * 2. Whitelisted mod keybinds - Allow resolution (per user whitelist config)
  * 3. Mod/Unknown keybinds - Return raw key name
- * 
+ *
  * This prevents servers from detecting:
  * 1. User's custom keybind settings (vanilla keybinds)
  * 2. Installed mods (mod keybinds with any naming convention)
- * 
+ *
  * Note: Some mods use non-standard keybind names (e.g., "gui.xaero_toggle_slime"
  * instead of "key.xaero.toggle_slime"). We protect ALL keybinds regardless of
  * naming convention since anything in KeybindContents is a keybind by definition.
@@ -80,7 +80,7 @@ public class KeybindContentsMixin implements SecurityFromPacketAccess {
         }
 
         SecurityConfig config = SecurityConfig.getInstance();
-        SecuritySettings settings = config.getSettings();
+        SecuritySettings settings = config.getEffectiveSettings();
 
         if (ModRegistry.isWhitelistedKeybind(name)) {
             if (SecurityConfig.getInstance().isDebugAlerts()) {

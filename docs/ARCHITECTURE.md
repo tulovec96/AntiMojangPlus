@@ -62,3 +62,23 @@ Sensitive defaults:
 - Account file: max 1 MiB on load; import max 64 KiB / 100 accounts.
 - Log message: max 1024 chars after redaction.
 - Async log queue: 1024 entries, discard policy (no unbounded growth).
+
+
+## 1.0.2 layers (pure policy core)
+
+```
+core/policy/   no Minecraft imports, compiled by tests/run-tests.sh
+  PolicyLimits, IpAddressPolicy, UrlPolicy, DnsAnswerCache, ComponentPolicy,
+  Redactor, InputSanitizer, AuditLog, SecurityMetrics, AdaptiveLimiter,
+  ServerProfile(s), SettingsPresets, RiskWarnings, LocalRules, RuleTester,
+  DiagnosticsReport, StartupGuard, RotatingFileLog, ConfigBackups, ConfigDiff
+core/config/   SecuritySettings (schema v2), ConfigCodec, SettingsSnapshot,
+               SecurityConfig (base + effective + snapshot), CompatChecker,
+               settings screens and helper screens
+core/security/ SecurityManager (pause/panic, metrics), SafeModeState, SelfTest
+```
+
+Hot paths read `SecurityConfig.getInstance().getSnapshot()` (immutable) instead of
+mutable settings. The settings screen edits the base settings; the runtime uses base
+plus the active server profile (`getEffectiveSettings()`). Local rules file and
+backups are local-only; diagnostics output is passed through `DiagnosticsReport`.

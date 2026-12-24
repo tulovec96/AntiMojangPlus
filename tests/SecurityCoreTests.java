@@ -75,6 +75,10 @@ public final class SecurityCoreTests {
         check("custom wildcard sub", DomainAllowlist.contains("sub.example.org"));
         check("custom exact", DomainAllowlist.contains("play.example.net"));
         check("custom exact does not match sub", !DomainAllowlist.contains("x.play.example.net"));
+        check("allowAll mode allows any blocked host", DomainAllowlist.allows("evil.example.com", true));
+        check("allowlist mode blocks unknown host", !DomainAllowlist.allows("evil.example.com", false));
+        check("allowlist mode allows built-in host", DomainAllowlist.allows("play.9b9t.org", false));
+        check("allowlist mode allows custom host", DomainAllowlist.allows("sub.example.org", false));
         check("invalid custom rejected", DomainAllowlist.canonicalPattern("bad host") == null);
         check("single label rejected", DomainAllowlist.canonicalPattern("localhost") == null);
         check("wildcard canonical", "*.example.org".equals(DomainAllowlist.canonicalPattern(" *.Example.org ")));

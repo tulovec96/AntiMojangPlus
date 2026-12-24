@@ -23,7 +23,7 @@ public class BlockedServersMixin {
     public void antimojangplus$allowListedServer(String server, CallbackInfoReturnable<Boolean> cir) {
         if (!SecurityManager.getInstance().isModuleEnabled(SecurityModule.SERVER_DOMAIN_ALLOWLIST)) return;
         if (!Boolean.TRUE.equals(cir.getReturnValue())) return;
-        if (SecurityConfig.getInstance().isAllowAllBlockedServers() || DomainAllowlist.contains(server)) {
+        if (DomainAllowlist.allows(server, SecurityConfig.getInstance().isAllowAllBlockedServers())) {
             cir.setReturnValue(false);
         }
     }

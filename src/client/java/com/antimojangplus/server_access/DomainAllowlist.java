@@ -37,6 +37,11 @@ public final class DomainAllowlist {
 
     private DomainAllowlist() {}
 
+    /** Decide whether the client blocked-server check should allow this host. */
+    public static boolean allows(String input, boolean allowAll) {
+        return allowAll || contains(input);
+    }
+
     public static boolean contains(String input) {
         String host = InputValidator.canonicalHost(input, false);
         if (host == null) return false;

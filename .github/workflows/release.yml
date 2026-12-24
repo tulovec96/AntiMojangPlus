@@ -58,7 +58,9 @@ jobs:
             if bash ./gradlew buildAll --no-daemon --stacktrace; then
               exit 0
             fi
-            sleep 20
+            if [ "$attempt" -lt 3 ]; then
+              sleep 20
+            fi
           done
           echo "Build failed after 3 attempts" >&2
           exit 1
